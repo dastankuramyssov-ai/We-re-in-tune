@@ -45,7 +45,7 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
 
 <section class="view" id="join">
   <h1>We’re in tune</h1>
-  <p>Your phone becomes one color of the song. Tap when your square reaches the line on the big screen.</p>
+  <p>Your phone becomes one color of the song. Tap when your square fills the box next to your name on the big screen.</p>
   <form id="f">
     <div id="codeRow"><label for="code">Room code from the big screen</label>
       <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
@@ -60,13 +60,13 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
 
 <button class="view" id="pad" type="button"><span class="top" id="pt"></span><span class="mid" id="pi"></span><span class="bot" id="pb" role="status"></span></button>
 
-<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=3"></script>
+<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=4"></script>
 <script>
 (function(){
 'use strict';
 const $=i=>document.getElementById(i),G=window.Game,L=window.Lib;
 let net,room='',me=null,name='',state=null,joined=false,seen=false,unsub=[];
-let synced=[],syncRound=0,lastTap=0,done=new Set(),missed=new Set(),padText='',flashT=0,readyRound=-1,wake=null;
+let lastStep='',synced=[],syncRound=0,lastTap=0,done=new Set(),missed=new Set(),padText='',flashT=0,readyRound=-1,wake=null;
 
 function view(v){['join','msg','pad'].forEach(x=>$(x).classList.toggle('on',x===v));
   document.querySelector('meta[name=theme-color]').content=v==='pad'?$('pad').style.background||'#DDE9F1':'#DDE9F1';}
@@ -109,11 +109,11 @@ function announce(){
 function back(){
   if(!seen)return announce().catch(()=>{});
   L.onDisconnect(net.ref(`rooms/${room}/players/${me}/on`)).set(false).catch(()=>{});
-  return L.set(net.ref(`rooms/${room}/players/${me}/on`),!document.hidden).catch(e=>{if(joined&&/permission/i.test(e.message))leave();});
+  return L.set(net.ref(`rooms/${room}/players/${me}/on`),!document.hidden).then(()=>{if(!document.hidden)net.tune(room,me,4);}).catch(e=>{if(joined&&/permission/i.test(e.message))leave();});
 }
 function enter(){
   joined=true;seen=false;unsub.forEach(f=>f());unsub=[];
-  announce().then(()=>{seen=true;}).catch(()=>{});
+  announce().then(()=>{seen=true;net.tune(room,me,6);}).catch(()=>{});
   unsub.push(L.onValue(net.ref(`rooms/${room}/players/${me}`),s=>{ if(seen&&joined&&(!s.exists()||!s.val().n))return leave();
     // an old, broken connection can mark us absent after we are already back
     if(s.exists()&&s.val().on===false&&net.online&&!document.hidden)setTimeout(()=>{if(joined&&net.online&&!document.hidden)back();},150); }));
@@ -139,10 +139,11 @@ function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
 function onState(v){
   const old=state;state=v;const c=v.cur,mine=myColor();
   if(!old||!old.cur||!c||old.cur.round!==c.round){done=new Set();missed=new Set();}
+  const step=v.phase+((c||v.sync||{}).round||'');if(step!==lastStep){lastStep=step;if(v.phase==='sync'||v.phase==='ready')net.tune(room,me,4);} // set the clock before it matters
   if(c&&c.from)c.chart&&c.chart.forEach(([t],i)=>{if(t<c.from)done.add(i);});
   if(v.phase==='sync'){
     if(syncRound!==v.sync.round){syncRound=v.sync.round;synced=[];}
-    return pad(syncTop(),synced.length?G.ms(synced[synced.length-1]):'Tap when the square reaches the box');
+    return pad(syncTop(),synced.length?G.ms(synced[synced.length-1]):'Tap when the square fills the box');
   }
   if(v.phase==='lobby')return say(`You're in, ${name}`,'Watch the big screen. The host is waiting for everyone to join.');
   if(v.phase==='board'){

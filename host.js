@@ -12,9 +12,10 @@ let set = Object.assign({}, DEF); try { Object.assign(set, JSON.parse(G.store.ge
 const SPEEDS = [1, 1.5, 2, 3], pct = v => Math.round(v * 100) + '%';
 if (!SPEEDS.includes(set.speed)) set.speed = 1;
 const keep = () => G.store.set('wit_set', JSON.stringify(set));
-Object.keys(G.SONGS).forEach(k => $('s_song').add(new Option(G.SONGS[k].title, k))); $('s_song').add(new Option('Your own song', 'own'));
+const songLists = document.querySelectorAll('.songs'), speedBars = document.querySelectorAll('.seg'); // Settings and the check-in screen show the same choice
+songLists.forEach(l => { Object.keys(G.SONGS).forEach(k => l.add(new Option(G.SONGS[k].title, k))); l.add(new Option('Your own song', 'own')); });
 if (!G.SONGS[set.song] && set.song !== 'own') set.song = DEF.song;
-SPEEDS.forEach(v => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.textContent = pct(v); b.dataset.v = v; b.onclick = () => { set.speed = v; keep(); chosen(); }; $('s_speed').append(b); });
+speedBars.forEach(bar => SPEEDS.forEach(v => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.textContent = pct(v); b.dataset.v = v; b.onclick = () => { set.speed = v; keep(); chosen(); if (want) hear(true); }; bar.append(b); }));
 const show = { lives: v => v == 1 ? '1, perfect' : v, win: v => '±' + (+v).toFixed(2) + ' s', vol: v => Math.round(v * 100) + '%',
   sync: v => +v === 0 ? '0' : Math.abs(v) + (v > 0 ? ' ms earlier' : ' ms later') };
 ['lives', 'win', 'vol', 'sync'].forEach(k => {
@@ -68,7 +69,7 @@ const Sound = (() => {
   function kill() { clearInterval(timer); if (src) { const r = src; src = null; setTimeout(() => { try { r.stop(); } catch (e) {} }, 300); } if (bus) { const b = bus, d = bend; b.gain.cancelScheduledValues(0); b.gain.setTargetAtTime(0, ctx.currentTime, .03); setTimeout(() => { b.disconnect(); try { d.stop(); } catch (e) {} }, 300); bus = null; } }
   return {
     on, vol, unlock() { on(); if (ctx.state === 'suspended' && !paused) ctx.resume(); },
-    async play(s, q) { on(); await ctx.resume(); kill(); bus = ctx.createGain(); bus.connect(out); bend = ctx.createConstantSource(); bend.offset.value = 0; bend.start(); queue = q || plan(s); qi = 0; t0 = ctx.currentTime + .25; pump(); timer = setInterval(pump, 200);
+    async play(s, q, from) { on(); await ctx.resume(); kill(); bus = ctx.createGain(); bus.connect(out); bend = ctx.createConstantSource(); bend.offset.value = 0; bend.start(); queue = q || plan(s); qi = 0; t0 = ctx.currentTime + .25 - (from || 0); pump(); timer = setInterval(pump, 200);
       src = null; if (s && s.audio) { src = ctx.createBufferSource(); src.buffer = s.audio; src.playbackRate.value = s.rate; duck = ctx.createGain(); const f = ctx.createGain(); src.connect(duck).connect(f).connect(bus); src.start(t0 + s.lead); f.gain.setValueAtTime(.8, t0 + s.lead); if (isFinite(s.end)) { f.gain.setValueAtTime(.8, t0 + Math.max(s.lead, s.end - 1.8)); f.gain.linearRampToValueAtTime(0, t0 + s.end + .4); } bend.connect(src.detune); } },
     decode(buf) { return on().decodeAudioData(buf); },
     time() { return ctx ? ctx.currentTime - t0 - (ctx.outputLatency || ctx.baseLatency || 0) : 0; },
@@ -113,7 +114,7 @@ function qrs() {
 
 try { net = G.connect(); } catch (e) { $('lobby').classList.add('on'); warn('The game cannot find its database. Check config.js.'); return; }
 let everOn = false;
-net.watch.push(on => { if (on) { everOn = true; warn(''); } else if (everOn) warn('This computer lost its connection. Reconnecting…'); });
+net.watch.push(on => { if (on) { if (everOn && room) net.tune(room, 'host', 4); everOn = true; warn(''); } else if (everOn) warn('This computer lost its connection. Reconnecting…'); });
 setTimeout(() => { if (!everOn) warn('Cannot reach the database. This network may block it: try a phone hotspot.'); }, 9000);
 
 async function open(fresh) {
@@ -124,7 +125,7 @@ async function open(fresh) {
     } catch (e) {}
   }
   if (!room) { const a = 'ABCDEFGHJKLMNPRSTUVWXYZ'; room = [...crypto.getRandomValues(new Uint8Array(4))].map(x => a[x % a.length]).join(''); G.store.set('wit_room', room); await Promise.race([L.set(net.ref(`rooms/${room}`), null).catch(() => {}), new Promise(r => setTimeout(r, 4000))]); }
-  qrs(); cur = null; go(teams.length ? 'board' : 'lobby'); publish();
+  qrs(); cur = null; go(teams.length ? 'board' : 'lobby'); publish(); net.tune(room, 'host', 6);
   L.onValue(net.ref(`rooms/${room}/players`), s => {
     const v = Object.fromEntries(Object.entries(s.val() || {}).filter(x => x[1] && x[1].n)), fresh = Object.keys(v).filter(p => !players[p]); players = v;
     fresh.forEach(() => { Sound.pluck(plucks++); pluckTitle(); });
@@ -166,13 +167,26 @@ function prepare(team) {
   cur = { round, team, assign, colors: k };
   L.set(net.ref(`rooms/${room}/taps`), null).catch(() => {});
   ready = new Set(Object.keys(bots)); skip = new Set(); lives = set.lives; notes = []; dead = finishing = paused = false; offs = {}; streak = 0; song = null;
-  view.reset(k); $('cue').textContent = ''; $('sheet').classList.remove('on'); go('ready'); publish();
+  view.reset(k); $('cue').textContent = ''; $('sheet').classList.remove('on'); go('ready'); publish(); net.tune(room, 'host', 4);
 }
-/* song and speed are picked on the check-in screen */
+/* song and speed can be picked in Settings and on the check-in screen */
 function chosen() {
-  $('s_song').value = set.song; document.querySelectorAll('#s_speed button').forEach(b => b.setAttribute('aria-checked', +b.dataset.v === set.speed));
+  songLists.forEach(l => { l.value = set.song; }); document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-checked', +b.dataset.v === set.speed));
 }
-$('s_song').onchange = () => { const v = $('s_song').value; if (v === 'own' && !Own.ready()) { chosen(); $('dlg').showModal(); return; } set.song = v; keep(); };
+songLists.forEach(l => { l.onchange = () => { const v = l.value; if (v === 'own' && !Own.ready()) { chosen(); if (!$('dlg').open) $('dlg').showModal(); $('ownfile').focus(); return; } set.song = v; keep(); chosen(); if (want) hear(true); }; });
+/* Settings: hear the chosen song at the chosen speed, without a game */
+let want = false, hearing = 0, hearId = 0;
+async function hear(on) {
+  const id = ++hearId; want = on; clearTimeout(hearing); if (hearing) Sound.kill(); hearing = 0; $('hear').textContent = on ? 'Stop' : 'Listen'; if (!on) return;
+  try {
+    const s = set.song === 'own' && Own.ready() ? await Own.song(set.speed) : G.buildSong(G.SONGS[set.song] ? set.song : DEF.song, set.speed), from = s.audio ? s.lead : s.melody[0].t; // skip the count-in
+    if (id !== hearId) return;
+    await Sound.play(s, null, from);
+    if (id !== hearId) { if (!want) Sound.kill(); return; } // stopped while it was still starting
+    hearing = setTimeout(() => hear(false), (s.end - from + 2.5) * 1000);
+  } catch (e) { if (id === hearId) hear(false); }
+}
+$('hear').onclick = () => hear(!want); $('dlg').addEventListener('close', () => hear(false));
 async function start() {
   if (phase !== 'ready') return; if (set.song === 'own' && !Own.ready()) set.song = 'jingle';
   phase = 'starting'; paint();
@@ -181,8 +195,15 @@ async function start() {
   const chart = G.makeChart(song, cur.colors, cur.round % 1e9, rule.gap);
   notes = chart.map(([t, c], i) => ({ i, t, c, s: 'due', hit: new Set() }));
   await Sound.play(song);
-  cur.chart = chart; cur.startAt = Math.round(net.now() - judgeTime() * 1000); go('play'); publish();
+  cur.chart = chart; cur.startAt = Math.round(net.now() - judgeTime() * 1000); go('play'); publish(); settle(cur.round);
   Object.keys(bots).forEach(p => { if (p in cur.assign) bots[p].next = 0; });
+}
+/* The sound card tells its true delay only once music is playing, so the start time is checked again before the first square. */
+function settle(round) {
+  setTimeout(() => {
+    const o = phase === 'sync' ? sync : phase === 'play' ? cur : null; if (!o || o.round !== round) return;
+    const t = Math.round(net.now() - judgeTime() * 1000); if (Math.abs(t - o.startAt) > 12) { o.startAt = t; publish(); }
+  }, 1300);
 }
 /* thirty good squares in a row give one light back, which keeps the long songs alive */
 const ROW = 30;
@@ -209,6 +230,7 @@ function miss(n) {
   if (lives <= 0) { dead = true; Sound.die(); setTimeout(() => finish(false), 1900); }
 }
 const judgeTime = () => Sound.time() + Math.min(0, set.sync) / 1000;
+const ctxTime = () => ({ t: Date.now(), j: judgeTime() });
 const drawTime = () => Sound.time() + set.sync / 1000;
 function tick() {
   if (phase !== 'play' || dead || finishing) return;
@@ -239,7 +261,7 @@ async function startSync() {
   if (phase !== 'lobby' && phase !== 'board') return; before = phase; taps = {}; cur = null; phase = 'starting'; view.reset(1);
   L.set(net.ref(`rooms/${room}/taps`), null).catch(() => {});
   await Sound.clicks(PERIOD); sync = { round: Math.floor(net.now()), period: PERIOD, startAt: Math.round(net.now() - judgeTime() * 1000) };
-  go('sync'); publish();
+  go('sync'); publish(); settle(sync.round); net.tune(room, 'host', 4);
 }
 function resync() { if (phase !== 'sync') return; clearTimeout(reT); reT = setTimeout(() => { if (phase !== 'sync') return; sync.startAt = Math.round(net.now() - judgeTime() * 1000); taps = {}; publish(); paint(); }, 250); }
 function endSync() { if (phase !== 'sync') return; Sound.kill(); sync = null; go(before); if (before === 'board') { place(); paint(); } publish(); }
@@ -248,8 +270,9 @@ const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 function paintSync() {
   const e = everyone(), ids = Object.keys(e).filter(p => online(p) && !bots[p]).sort((a, b) => (e[a].j || 0) - (e[b].j || 0)), all = ids.filter(p => (taps[p] || []).length >= 3).map(p => mean(taps[p]));
   const m = all.length ? Math.round(mean(all) / 10) * 10 : 0;
-  $('syp').textContent = !ids.length ? 'Nobody has joined yet. Go back and let people scan the code first.' : !all.length ? 'Everyone: tap your phone when the square reaches the box.' :
-    m > 50 ? `On average you are ${m} ms late. Move the squares about ${Math.min(400, Math.round(m / 20) * 20)} ms earlier.` : m < -50 ? `On average you are ${-m} ms early. Wait for the click.` : `On average: ${G.ms(m).toLowerCase()}. The screen and the phones are in sync.`;
+  $('syp').textContent = !ids.length ? 'Nobody has joined yet. Go back and let people scan the code first.' : !all.length ? 'Everyone: tap your phone when the square fills the box, exactly on the click.' :
+m > 100 ? `On average you are ${m} ms late. Move the squares about ${Math.min(400, Math.round(m / 20) * 20)} ms earlier.` : m < -100 ? `On average you are ${-m} ms early. Wait until the square fills the box.` : `On average: ${G.ms(m).toLowerCase()}. That is good, there is nothing to change.`;
+  $('syh').textContent = `Left is early, right is late, the ends are 400 ms away. At ${pct(set.speed)} speed the game accepts up to ${Math.round(G.pace(set.speed, set.win).win * 1000)} ms.`;
   $('syl').replaceChildren(...ids.map(p => {
     const t = taps[p] || [], d = document.createElement('div'); d.className = 'sy' + (t.length ? '' : ' no');
     const n = document.createElement('b'); n.textContent = e[p].n; const s = document.createElement('span'); s.className = 's';
@@ -269,7 +292,7 @@ const Own = (() => {
   function painter() {
     $('owntext').textContent = !rec ? 'Play any recording you have on this computer. The file stays here and is not uploaded.' : !tapped() ? `${rec.name}: now tap the squares once.` : `${rec.name}: ready, ${rec.map.length} squares.`;
     $('ownfile').textContent = rec ? 'Choose another file' : 'Choose an audio file'; $('ownrec').style.display = rec ? '' : 'none'; $('ownrec').textContent = tapped() ? 'Tap the squares again' : 'Tap the squares';
-    const o = $('s_song').querySelector('option[value=own]'); o.textContent = tapped() ? rec.name : 'Your own song';
+    songLists.forEach(l => { l.querySelector('option[value=own]').textContent = tapped() ? rec.name : 'Your own song (add it first)'; });
     if (phase === 'rec') {
       $('recp').textContent = on ? 'Press Space each time a square should reach the box. Every beat or every second beat works well.' : 'The song will play once. Press Space on the beat, and each press becomes a square.';
       $('recn').textContent = on ? G.count(marks.length, 'square', 'squares') : ''; $('recgo').textContent = on ? 'Tap here or press Space' : 'Play the song'; $('recend').style.display = on ? '' : 'none';
@@ -279,7 +302,7 @@ const Own = (() => {
   async function run() { const a = await audio(); marks = []; await Sound.play({ audio: a, rate: 1, lead: 1, end: Infinity }); on = true; clearTimeout(auto); auto = setTimeout(stop, (a.duration + 1) * 1000); painter(); }
   function hit() { const t = Sound.time(); if (t < 1 || marks.length && t - marks[marks.length - 1] < .15) return; marks.push(t); view.pluck(0); painter(); }
   function stop() { if (!on) return; if (marks.length < 4) { warn('Tap at least 4 squares before you finish.'); setTimeout(() => warn(''), 3500); if (Sound.time() < buf.duration) return; leave(); return; } rec.map = marks.map(t => Math.round((t - 1) * 1000) / 1000); save(); set.song = 'own'; keep(); leave(); }
-  function leave() { clearTimeout(auto); on = false; Sound.kill(); if (phase === 'rec') go(back); painter(); }
+  function leave() { clearTimeout(auto); on = false; Sound.kill(); if (phase === 'rec') { if (back === 'ready' && cur) view.reset(cur.colors); go(back); } painter(); }
   $('ownfile').onclick = () => $('ownpick').click(); $('ownrec').onclick = open;
   $('ownpick').onchange = async () => { const f = $('ownpick').files[0]; $('ownpick').value = ''; if (!f) return; const old = [rec, buf]; rec = { name: f.name.replace(/\.[^.]+$/, '').slice(0, 40), blob: f, map: null }; buf = null; $('owntext').textContent = 'Opening the file…'; try { await audio(); save(); painter(); } catch (e) { [rec, buf] = old; painter(); $('owntext').textContent = 'This file could not be opened as music. Try an MP3.'; } };
   $('recgo').onpointerdown = e => { if (on) { e.preventDefault(); hit(); } }; $('recgo').onclick = () => { if (!on) run(); }; $('recend').onclick = stop; $('recno').onclick = leave;
@@ -441,7 +464,7 @@ $('tolobby').onclick = () => { if (teams.some(t => t.score != null) && !confirm(
 $('all').onclick = () => prepare('all'); $('start').onclick = start; $('pause').onclick = () => halt([]); $('resume').onclick = resume;
 $('back').onclick = () => { cur = null; go('board'); publish(); }; $('endround').onclick = () => finish(false, true);
 $('rteams').onclick = () => { cur = null; go('board'); place(); paint(); publish(); }; $('again').onclick = () => prepare(cur.team);
-const dlg = $('dlg'); document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => dlg.showModal());
+const dlg = $('dlg'); document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { chosen(); dlg.showModal(); });
 $('done').onclick = () => dlg.close(); $('sydone').onclick = endSync; document.querySelectorAll('[data-sync]').forEach(b => b.onclick = startSync);
 $('nobots').onclick = () => { drop(Object.keys(bots)); $('bots').textContent = 'Add 4 test players'; };
 $('bots').onclick = () => { const n = ['Aru', 'Timur', 'Әлия', 'Marat', 'Dana', 'Yerlan', 'Olga', 'Sanzhar']; for (let i = 0; i < 4; i++) { const k = Object.keys(bots).length; bots['bot' + G.id(4)] = { n: n[k % 8] + (k > 7 ? ' ' + (1 + Math.floor(k / 8)) : ''), on: true, j: net.now() + k }; } if (phase === 'board') place(); paint(); $('bots').textContent = `Add 4 more (${Object.keys(bots).length})`; };
@@ -456,5 +479,5 @@ document.addEventListener('fullscreenchange', () => { $('full').textContent = do
 let lock = null; const awake = async () => { try { if ('wakeLock' in navigator && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen'); } catch (e) {} };
 addEventListener('pointerdown', awake); document.addEventListener('visibilitychange', awake); awake();
 requestAnimationFrame(frame); go('lobby'); open();
-window.__t = { get s() { return { phase, lives, room, notes, cur, teams, players, taps, song, streak, set, t: cur && phase === 'play' ? judgeTime() : null }; } };
+window.__t = { get s() { return { off: net.now() - Date.now(), at: ctxTime(), phase, lives, room, notes, cur, teams, players, taps, song, streak, set, t: cur && phase === 'play' ? judgeTime() : null }; } };
 })();

@@ -61,6 +61,8 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 /* sync test */
 #sync h1{font-size:3.4rem}
 #syp{font-size:1.7rem;margin-top:.5rem;font-weight:600}
+#syh{font-size:1.25rem;margin-top:.35rem;white-space:nowrap}
+#sync .bar{flex-wrap:nowrap}#sync .bar output{white-space:nowrap;min-width:8rem}#sync .tip{font-size:1.1rem;line-height:1.3;max-width:27rem}
 #syl{position:absolute;left:4rem;right:4rem;top:21.2rem;display:grid;grid-template-columns:repeat(5,1fr);gap:1.1rem 2rem}
 .sy b{display:block;font-size:1.45rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sy .v{font-size:1.2rem;font-weight:600}
@@ -69,8 +71,8 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 .sy i{position:absolute;bottom:-.5rem;width:.85rem;height:.85rem;margin-left:-.43rem;border-radius:.15rem;background:var(--berry);z-index:1}
 .sy.no{opacity:.5}
 #sync .bar{position:absolute;left:4rem;right:4rem;bottom:2.6rem}
-#sync input{width:22rem;accent-color:var(--berry)}
-#sync label{margin-left:2rem;font-weight:600}#sync output{font-weight:600}
+#sync input{width:15rem;flex:none;accent-color:var(--berry)}
+#sync label{margin-left:1.4rem;font-weight:600;white-space:nowrap}#sync output{font-weight:600}
 /* play */
 #play .title{position:absolute;left:4rem;top:1.5rem;width:24rem;font-size:1.5rem;line-height:1.3;font-weight:700}
 #play .ctl{position:absolute;right:2.4rem;bottom:1.4rem;display:flex;gap:1rem;align-items:center}
@@ -100,6 +102,8 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 .seg button{font-size:1.35rem;padding:.75rem 1rem;border-radius:0;margin-left:-.18rem}
 .seg button:first-child{border-radius:.4rem 0 0 .4rem;margin-left:0}.seg button:last-child{border-radius:0 .4rem .4rem 0}
 .seg button[aria-checked=true]{background:var(--ink);color:#fff}
+#d_song{grid-column:2}#hear{font-size:1.25rem;padding:.5rem .6rem}
+.row .seg{grid-column:2/-1}.row .seg button{padding:.5rem 1.1rem;font-size:1.25rem}
 /* own song */
 .own{border-top:.14rem solid var(--frost);margin-top:1rem;padding-top:1rem}
 .own p{margin:.2rem 0 .8rem}
@@ -107,7 +111,8 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 #recn{position:absolute;left:4rem;top:27rem;font-size:3rem}
 #rec .bar{position:absolute;left:4rem;bottom:3.2rem}
 #result .bar{position:absolute;right:4rem;top:4rem;flex-wrap:nowrap}
-dialog{border:.25rem solid var(--ink);border-radius:.6rem;background:var(--snow);color:var(--ink);padding:1.8rem 2.6rem;width:56rem;margin:auto;font-size:1.35rem}
+dialog{border:.25rem solid var(--ink);border-radius:.6rem;background:var(--snow);color:var(--ink);padding:1.5rem 2.6rem;width:56rem;margin:auto;font-size:1.35rem}
+dialog .bar button{font-size:1.25rem;padding:.6rem 1.1rem}
 dialog::backdrop{background:rgba(22,36,63,.45)}
 dialog h2{font-size:2.1rem;margin-bottom:.8rem}
 .row{display:grid;grid-template-columns:13rem 1fr 9rem;gap:1.2rem;align-items:center;padding:.5rem 0}
@@ -136,14 +141,14 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
 </section>
 
 <section class="view" id="sync">
-  <h1>Tap on the click</h1><p id="syp"></p><div id="syl"></div>
-  <div class="bar"><button class="main" id="sydone">Done</button><label for="s_sync">Move squares</label><input type="range" id="s_sync" min="-400" max="400" step="20"><output></output></div>
+  <h1>Tap on the click</h1><p id="syp"></p><p id="syh"></p><div id="syl"></div>
+  <div class="bar"><button class="main" id="sydone">Done</button><label for="s_sync">Move squares</label><input type="range" id="s_sync" min="-400" max="400" step="20"><output></output><span class="tip">Leave it at 0 if you hear the click exactly when the square fills the box. Click comes first: move earlier. Square comes first: move later.</span></div>
 </section>
 
 <section class="view" id="play">
   <div class="title" id="ptitle"></div>
   <div id="cue"></div>
-  <div id="pick"><select id="s_song" aria-label="Song"></select><div class="seg" id="s_speed" role="radiogroup" aria-label="Song speed"></div></div>
+  <div id="pick"><select class="songs" id="s_song" aria-label="Song"></select><div class="seg" id="s_speed" role="radiogroup" aria-label="Song speed"></div></div>
   <div class="ctl"><button class="quiet" id="back">Back to teams</button><button class="quiet" id="pause">Pause</button><button class="main" id="start">Start the song</button></div>
   <div id="sheet" role="alertdialog" aria-labelledby="sh"><h2 id="sh"></h2><p id="sp"></p><div class="bar"><button class="main" id="resume">Continue</button><button id="endround">End this round</button></div></div>
 </section>
@@ -159,14 +164,16 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
 </section>
 
 <dialog id="dlg"><h2>Settings</h2>
+  <div class="row"><label for="d_song">Song</label><select class="songs" id="d_song"></select><button id="hear">Listen</button></div>
+  <div class="row"><span>Song speed</span><div class="seg" role="radiogroup" aria-label="Song speed"></div></div>
   <div class="row"><label for="s_lives">Lives</label><input type="range" id="s_lives" min="1" max="9" step="1"><output></output></div>
   <div class="row"><label for="s_win">Tap window</label><input type="range" id="s_win" min="0.2" max="0.6" step="0.05"><output></output></div>
   <div class="row"><label for="s_vol">Volume</label><input type="range" id="s_vol" min="0" max="1" step="0.05"><output></output></div>
-  <div class="own"><b>Your own song</b><p id="owntext"></p>
+  <div class="own"><b>Add your own song</b><p id="owntext"></p>
     <div class="bar"><button id="ownfile">Choose an audio file</button><button id="ownrec">Tap the squares</button><input type="file" id="ownpick" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" hidden></div></div>
   <div class="bar" style="margin-top:1.4rem"><button id="bots">Add 4 test players</button><button id="nobots">Remove test players</button><button class="quiet" id="newroom">New room</button><button class="main" id="done" style="margin-left:auto">Done</button></div>
 </dialog>
 
-<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=3"></script><script src="host.js?v=3"></script>
+<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=4"></script><script src="host.js?v=4"></script>
 </body>
 </html>

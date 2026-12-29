@@ -130,7 +130,29 @@
     const nudge = () => { last = Date.now(); try { localStorage.removeItem('firebase:previous_websocket_failure'); } catch (e) {} L.goOffline(db); L.goOnline(db); };
     setInterval(() => { if (!net.online && !document.hidden && Date.now() - last > 7000) nudge(); }, 500);
     window.addEventListener('online', () => setTimeout(() => { if (!net.online) nudge(); }, 300));
-    net.now = () => Date.now() + net.offset;
+    /* The clock. The library asks the server for its time only once, while connecting. If that moment is slow, the clock is
+       half a second off and a perfect tap looks early. So we ask several times and trust the fastest answer. */
+    let answers = [], fix = null, tuning = false;
+    net.now = () => Date.now() + (fix ? fix.off : net.offset);
+    net.tune = async (room, who, times) => {
+      if (tuning || !net.online) return; tuning = true;
+      for (let i = 0; i < times; i++) {
+        try {
+          const r = L.push(net.ref(`rooms/${room}/taps`)), a = Date.now(), p = performance.now();
+          await L.set(r, { p: who, r: 0, k: 'c', n: 0, d: { '.sv': 'timestamp' } });
+          const trip = performance.now() - p, v = (await L.get(r)).val(); L.remove(r).catch(() => {});
+          const guess = v && trip > 40 && Math.abs(v.d - a - net.offset) < 4; // our own estimate came back instead of the server's time
+          if (v && !guess && trip < 4000) {
+            const shift = a - p; // jumps when the phone slept or its clock was changed: older answers are then dropped
+            answers = answers.filter(x => Math.abs(x.shift - shift) < 50 && a - x.at < 600000);
+            answers.push({ off: v.d - a - trip / 2, trip, at: a, shift });
+            fix = answers.reduce((x, y) => y.trip < x.trip ? y : x);
+          }
+        } catch (e) { break; }
+        await new Promise(k => setTimeout(k, 150));
+      }
+      tuning = false;
+    };
     net.ref = p => L.ref(db, p);
     return net;
   }
