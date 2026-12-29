@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>We're in tune: big screen</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{--ice:#DDE9F1;--snow:#F7FBFD;--ink:#16243F;--berry:#B80F35;--frost:#9DB7C9;--gold:#FFC21A}
+*{box-sizing:border-box;margin:0}
+html{font-size:min(1.25vw,2.2vh)}
+html,body{height:100%}
+body{background:var(--ice);color:var(--ink);font:500 1.35rem/1.4 Onest,system-ui,sans-serif;overflow:hidden}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+.view{position:fixed;inset:0;display:none;z-index:1;padding:3.2rem 4rem}
+.view.on{display:block}
+h1,h2,.big{font-family:Unbounded,Onest,sans-serif;font-weight:800;letter-spacing:-.025em;line-height:1.05}
+button{font:700 1.45rem Onest,system-ui,sans-serif;border-radius:.4rem;border:.18rem solid var(--ink);padding:.8rem 1.6rem;background:var(--snow);color:var(--ink);cursor:pointer}
+button.main{background:var(--berry);border-color:var(--berry);color:#fff}
+button:hover{filter:brightness(1.06)}
+button:active{transform:translateY(.1rem)}
+button:disabled{opacity:.45;cursor:default}
+button.quiet{background:none;border-color:transparent;text-decoration:underline;text-underline-offset:.25em;padding:.8rem .6rem;font-weight:600}
+:focus-visible{outline:.28rem solid #1F6FE5;outline-offset:.2rem}
+.bar{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.qr{background:#fff;padding:1.1rem;border-radius:.4rem;display:block}
+.qr svg{display:block;width:100%;height:auto}
+/* lobby */
+#lobby.on{display:grid;grid-template-columns:22.5rem 1fr;grid-template-rows:auto 1fr;column-gap:4.5rem}
+#lobby h1{grid-column:1/-1;font-size:6.2rem;height:10.6rem;padding-top:.2rem}
+#lobby .qr{width:22.5rem}
+#lobby .where{margin-top:1rem;font-size:1.3rem;overflow-wrap:anywhere}
+.code{font:800 1.9rem Unbounded,sans-serif;letter-spacing:.08em}
+#lobby .bar{position:absolute;left:31rem;bottom:3.2rem}
+.people{display:flex;flex-wrap:wrap;gap:.8rem;align-content:flex-start;margin-top:1.2rem}
+.tag{font-size:1.75rem;font-weight:700;background:var(--snow);border:.18rem solid var(--ink);padding:.45rem 1rem;border-radius:.4rem;color:var(--ink)}
+.people.many{gap:.55rem}.people.many .tag{font-size:1.3rem;padding:.3rem .75rem}
+.tag.off{opacity:.45;border-style:dashed}
+#count{font-size:2.1rem;font-weight:700}
+/* board */
+#board h1{font-size:3.4rem;max-width:57rem}
+#teams{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5rem;margin-top:2.4rem;max-width:57rem}
+.team{border-top:.35rem solid var(--ink);padding-top:.9rem;display:flex;flex-direction:column;min-height:27rem}
+.team h2{font-size:1.7rem}
+.team .big{font-size:3.7rem;margin:.5rem 0 .1rem}
+.team ul{list-style:none;padding:0;margin:.7rem 0 1.1rem;font-size:1.4rem;font-weight:600;line-height:1.45;flex:1}
+.team li.off{opacity:.45}
+.team.best{border-color:var(--berry)}
+.team.best .big{color:var(--berry)}
+#board .side{position:absolute;right:4rem;top:3.2rem;width:12rem;text-align:center}
+#board .side .qr{padding:.7rem;margin-bottom:.6rem}
+#board .bar{position:absolute;left:4rem;bottom:3.2rem}
+/* play */
+#play .title{position:absolute;left:4rem;top:1.9rem;font-size:1.5rem;font-weight:700}
+#play .ctl{position:absolute;right:2.4rem;bottom:1.4rem;display:flex;gap:1rem;align-items:center}
+#cue{position:absolute;left:30%;right:4rem;top:42%;text-align:center;font:800 9rem/1 Unbounded,sans-serif;pointer-events:none}
+#sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--snow);border:.25rem solid var(--ink);border-radius:.6rem;padding:2.4rem 2.8rem;width:44rem;display:none}
+#sheet.on{display:block}
+#sheet h2{font-size:2.6rem;margin-bottom:.8rem}
+#sheet .bar{margin-top:1.8rem}
+/* result */
+#result h1{font-size:8.6rem;margin-top:3.5rem}
+#result .num{font-size:3rem;font-weight:700;margin-top:4.6rem}
+#result p{font-size:2rem;margin-top:.5rem}
+#result .bar{position:absolute;left:4rem;bottom:3.2rem}
+dialog{border:.25rem solid var(--ink);border-radius:.6rem;background:var(--snow);color:var(--ink);padding:1.8rem 2.6rem;width:56rem;margin:auto;font-size:1.35rem}
+dialog::backdrop{background:rgba(22,36,63,.45)}
+dialog h2{font-size:2.1rem;margin-bottom:.8rem}
+.row{display:grid;grid-template-columns:13rem 1fr 9rem;gap:1.2rem;align-items:center;padding:.5rem 0}
+.row select,.row input{font:600 1.3rem Onest,sans-serif;width:100%;accent-color:var(--berry)}
+.row select{padding:.5rem;border:.16rem solid var(--ink);border-radius:.3rem;background:#fff;color:var(--ink);grid-column:2/-1}
+.hint{font-size:1.15rem;margin:.2rem 0 .8rem}
+#warn{position:fixed;left:0;right:0;top:0;background:var(--ink);color:#fff;text-align:center;font-weight:600;padding:.8rem;z-index:9;display:none}
+#warn.on{display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="warn" role="alert"></div>
+
+<section class="view" id="lobby">
+  <h1>We’re in tune</h1>
+  <div><div class="qr" id="qr1"></div><div class="where"><span id="url"></span><br>Room code <span class="code" id="code1"></span></div></div>
+  <div><div id="count">Scan the code with your phone camera to join</div><div class="people" id="people"></div></div>
+  <div class="bar"><button class="main" id="mk" disabled>Make teams</button><button class="quiet" data-set>Settings</button></div>
+</section>
+
+<section class="view" id="board">
+  <h1 id="bh"></h1><div id="teams"></div>
+  <div class="side"><div class="qr" id="qr2"></div><span class="code" id="code2"></span></div>
+  <div class="bar"><button id="all">Everyone together</button><button class="quiet" id="shuffle">Shuffle teams</button><button class="quiet" id="tolobby">Back to joining</button><button class="quiet" data-set>Settings</button></div>
+</section>
+
+<section class="view" id="play">
+  <div class="title" id="ptitle"></div>
+  <div id="cue"></div>
+  <div class="ctl"><button class="quiet" id="back">Back to teams</button><button class="quiet" id="pause">Pause</button><button class="main" id="start">Start the song</button></div>
+  <div id="sheet" role="alertdialog" aria-labelledby="sh"><h2 id="sh"></h2><p id="sp"></p><div class="bar"><button class="main" id="resume">Continue</button><button id="endround">End this round</button></div></div>
+</section>
+
+<section class="view" id="result">
+  <h1 id="rh"></h1><div class="num" id="rn"></div><p id="rp"></p>
+  <div class="bar"><button class="main" id="rteams">Back to teams</button><button id="again">Play again</button></div>
+</section>
+
+<dialog id="dlg"><h2>Settings</h2>
+  <div class="row"><label for="s_song">Song</label><select id="s_song"></select></div>
+  <div class="row"><label for="s_lives">Lives</label><input type="range" id="s_lives" min="1" max="9" step="1"><output></output></div>
+  <div class="row"><label for="s_win">Tap window</label><input type="range" id="s_win" min="0.2" max="0.6" step="0.05"><output></output></div>
+  <div class="row"><label for="s_speed">Song speed</label><input type="range" id="s_speed" min="0.8" max="1.2" step="0.05"><output></output></div>
+  <div class="row"><label for="s_vol">Volume</label><input type="range" id="s_vol" min="0" max="1" step="0.05"><output></output></div>
+  <div class="row"><label for="s_sync">Move squares</label><input type="range" id="s_sync" min="-400" max="400" step="20"><output></output></div>
+  <p class="hint">Press "Test sync". Each click should sound exactly as the square meets the line. If the square is late, move it earlier.</p>
+  <canvas id="sync" height="70" style="width:100%;height:4.4rem;display:block"></canvas>
+  <div class="bar" style="margin-top:1rem"><button id="synctest">Test sync</button><button id="bots">Add 4 test players</button><button class="quiet" id="newroom">New room</button><button class="main" id="done" style="margin-left:auto">Done</button></div>
+</dialog>
+
+<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js"></script><script src="host.js"></script>
+</body>
+</html>

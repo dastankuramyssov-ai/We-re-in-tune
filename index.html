@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#DDE9F1">
+<link rel="icon" href="data:,">
+<title>We're in tune</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{--ice:#DDE9F1;--snow:#F7FBFD;--ink:#16243F;--berry:#B80F35;--frost:#9DB7C9}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--ice);color:var(--ink);font:500 18px/1.45 Onest,system-ui,sans-serif;overflow:hidden;position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.view{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}
+.view.on{display:flex}
+h1{font:800 34px/1.1 Unbounded,Onest,sans-serif;letter-spacing:-.02em;margin-bottom:12px;overflow-wrap:anywhere}
+p{max-width:30em}
+form{margin-top:28px;display:grid;gap:10px}
+label{font-weight:600}
+input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(--snow);border:3px solid var(--ink);border-radius:6px;padding:14px;width:100%;-webkit-user-select:text;user-select:text}
+#code{text-transform:uppercase}
+.btn{font:700 20px Onest,system-ui,sans-serif;color:#fff;background:var(--berry);border:0;border-radius:6px;padding:17px;margin-top:8px;width:100%}
+.btn:disabled{opacity:.5}
+:focus-visible{outline:4px solid #1F6FE5;outline-offset:3px}
+.err{color:var(--berry);font-weight:600;min-height:1.5em}
+/* The whole phone is the button. */
+#pad{touch-action:none;padding:0;border:0;align-items:stretch;justify-content:space-between;font:inherit;width:100%;color:inherit}
+#pad .top,#pad .bot{padding:max(22px,env(safe-area-inset-top)) 24px 0;text-align:center;font-weight:600;font-size:20px}
+#pad .bot{padding:0 24px max(30px,env(safe-area-inset-bottom));min-height:112px;font:800 30px/1.15 Unbounded,Onest,sans-serif;letter-spacing:-.01em}
+#pad .mid{flex:1;display:grid;place-items:center;min-height:0}
+#pad svg{width:min(62vw,44vh);height:min(62vw,44vh);transition:transform .16s cubic-bezier(.2,1.6,.4,1)}
+#pad.down svg{transform:scale(.84);transition-duration:.04s}
+#pad.wait{opacity:.55}
+#net{position:absolute;left:0;right:0;top:0;background:var(--ink);color:#fff;text-align:center;font-weight:600;font-size:16px;padding:max(10px,env(safe-area-inset-top)) 16px 10px;display:none;z-index:5}
+#net.on{display:block}
+@media (orientation:landscape) and (max-height:480px){#pad .bot{min-height:64px}h1{font-size:28px}form{margin-top:12px}}
+@media (prefers-reduced-motion:reduce){#pad svg{transition:none}}
+</style>
+</head>
+<body>
+<div id="net" role="status">Connecting…</div>
+
+<section class="view" id="join">
+  <h1>We’re in tune</h1>
+  <p>Your phone becomes one color of the song. Tap when your square reaches the line on the big screen.</p>
+  <form id="f">
+    <div id="codeRow"><label for="code">Room code from the big screen</label>
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="14" autocomplete="off" spellcheck="false" enterkeyhint="go">
+    <button class="btn" id="go">Join</button>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+</section>
+
+<section class="view" id="msg"><h1 id="mh"></h1><p id="mp"></p></section>
+
+<button class="view" id="pad" type="button"><span class="top" id="pt"></span><span class="mid" id="pi"></span><span class="bot" id="pb" role="status"></span></button>
+
+<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js"></script>
+<script>
+(function(){
+'use strict';
+const $=i=>document.getElementById(i),G=window.Game,L=window.Lib;
+let net,room='',me=null,name='',state=null,joined=false,seen=false,unsub=[];
+let song=null,done=new Set(),missed=new Set(),padText='',flashT=0,readyRound=-1,wake=null;
+
+function view(v){['join','msg','pad'].forEach(x=>$(x).classList.toggle('on',x===v));
+  document.querySelector('meta[name=theme-color]').content=v==='pad'?$('pad').style.background||'#DDE9F1':'#DDE9F1';}
+function say(h,p){$('mh').textContent=h;$('mp').textContent=p||'';view('msg');}
+
+try{net=G.connect();}catch(e){say('Not set up yet','The game cannot find its database. The host needs to check config.js.');return;}
+net.watch.push(on=>{$('net').classList.toggle('on',!on);if(on&&joined)announce();});
+setTimeout(()=>{if(!net.online)$('net').textContent='No connection. Try switching between Wi-Fi and mobile data.';},8000);
+
+const q=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
+if(/^[A-Z]{4}$/.test(q)){room=q;$('codeRow').style.display='none';}
+$('name').value=G.store.get('wit_name')||'';
+view('join');
+const saved=G.store.get('wit_me_'+room);
+if(room&&saved&&$('name').value){me=saved;rejoin();}
+
+async function rejoin(){  // the page was reloaded: go straight back in if the host still has us
+  try{const s=await L.get(net.ref(`rooms/${room}/players/${me}`));if(s.exists()){name=s.val().n;enter();}}catch(e){}
+}
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();$('err').textContent='';
+  const r=(q&&room?room:$('code').value.trim().toUpperCase()),n=$('name').value.trim().replace(/\s+/g,' ').slice(0,14);
+  if(!/^[A-Z]{4}$/.test(r)){$('err').textContent='The room code is 4 letters.';return;}
+  if(!n){$('err').textContent='Type your name first.';return;}
+  $('go').disabled=true;
+  try{
+    const s=await Promise.race([L.get(net.ref(`rooms/${r}/state`)),new Promise((_,x)=>setTimeout(()=>x(new Error('slow')),9000))]);
+    if(!s.exists()){$('err').textContent='No room with this code. Check the big screen.';return;}
+    room=r;name=n;me=G.store.get('wit_me_'+r)||G.id(8);
+    G.store.set('wit_me_'+r,me);G.store.set('wit_name',n);enter();
+  }catch(x){$('err').textContent=/permission/i.test(x.message)?'The database refused. The host needs to publish the rules.':'Could not reach the game. Try mobile data instead of Wi-Fi.';}
+  finally{$('go').disabled=false;}
+});
+function announce(){
+  const p=net.ref(`rooms/${room}/players/${me}`);
+  L.onDisconnect(net.ref(`rooms/${room}/players/${me}/on`)).set(false).catch(()=>{});
+  return L.set(p,{n:name,on:!document.hidden,j:Math.round(net.now())});
+}
+function enter(){
+  joined=true;seen=false;unsub.forEach(f=>f());unsub=[];
+  announce().then(()=>{seen=true;}).catch(()=>{});
+  unsub.push(L.onValue(net.ref(`rooms/${room}/players/${me}`),s=>{ if(!s.exists()&&seen&&joined)return leave();
+    // an old, broken connection can mark us absent after we are already back
+    if(s.exists()&&s.val().on===false&&net.online&&!document.hidden)setTimeout(()=>{if(joined&&net.online&&!document.hidden)announce().catch(()=>{});},150); }));
+  unsub.push(L.onValue(net.ref(`rooms/${room}/state`),s=>{ if(!s.exists())return; let v;try{v=JSON.parse(s.val());}catch(e){return;} onState(v); }));
+  awake();
+}
+function leave(){joined=false;unsub.forEach(f=>f());unsub=[];L.onDisconnect(net.ref(`rooms/${room}/players/${me}/on`)).cancel().catch(()=>{});view('join');$('err').textContent='The host took you off the list. You can join again.';}
+document.addEventListener('visibilitychange',()=>{
+  if(!joined)return;
+  if(document.hidden){L.set(net.ref(`rooms/${room}/players/${me}/on`),false).catch(()=>{});}
+  else{announce().catch(()=>{});awake();}
+});
+async function awake(){try{if('wakeLock'in navigator)wake=await navigator.wakeLock.request('screen');}catch(e){}}
+document.addEventListener('pointerdown',()=>{if(joined&&(!wake||wake.released))awake();});
+
+function myColor(){const c=state&&state.cur;return c&&c.assign&&me in c.assign?c.assign[me]:-1;}
+function pad(top,text,wait){const c=myColor(),C=G.COLORS[c],b=$('pad');
+  b.style.background=C.hex;b.style.color=C.ink;if($('pi').dataset.c!==String(c)){$('pi').innerHTML=G.svg(c);$('pi').dataset.c=c;}
+  b.setAttribute('aria-label',C.name+' button');$('pt').textContent=top;if(performance.now()>flashT)$('pb').textContent=text;padText=text;b.classList.toggle('wait',!!wait);view('pad');}
+function flash(t){$('pb').textContent=t;flashT=performance.now()+750;setTimeout(()=>{if(performance.now()>=flashT-20)$('pb').textContent=padText;},760);}
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
+
+function onState(v){
+  const old=state;state=v;const c=v.cur,mine=myColor();
+  if(!old||!old.cur||!c||old.cur.round!==c.round){done=new Set();missed=new Set();}
+  if(c&&c.from)c.chart&&c.chart.forEach(([t],i)=>{if(t<c.from)done.add(i);});
+  if(v.phase==='lobby')return say(`You're in, ${name}`,'Watch the big screen. The host is waiting for everyone to join.');
+  if(v.phase==='board'){
+    const t=v.teams.findIndex(x=>x.m.includes(me));
+    return say(t<0?`You're in, ${name}`:`You're in team ${t+1}`,t>=0&&v.teams[t].score!=null?`Your team was ${v.teams[t].score}% in tune.`:'Keep this page open. Your phone will light up in your color when it is your turn.');
+  }
+  if(mine<0){
+    if(v.phase==='result')return say('Round over','The result is on the big screen.');
+    return say(`Team ${c.team+1} is playing`,'Cheer for them. Keep this page open for your turn.');
+  }
+  const C=G.COLORS[mine];
+  if(v.phase==='ready')pad(name,readyRound===c.round?'Ready':`You are ${C.name.toLowerCase()}. Tap!`);
+  if(v.phase==='play')pad(name,'');
+  if(v.phase==='pause')pad(name,'Paused',true);
+  if(v.phase==='result')say(v.win?'You were in tune':'Out of tune',`${v.score}% of the squares were on time. The rest is on the big screen.`);
+}
+const songT=()=>(net.now()-state.cur.startAt)/1000;
+function send(k,n,d){L.push(net.ref(`rooms/${room}/taps`),{p:me,r:state.cur.round,k,n,d:Math.round((d||0)*1000)}).catch(()=>{});}
+
+function tap(){
+  if(!state||myColor()<0)return;
+  const b=$('pad');b.classList.add('down');setTimeout(()=>b.classList.remove('down'),90);
+  if(state.phase==='ready'){buzz(20);readyRound=state.cur.round;send('r',0,0);padText='Ready';$('pb').textContent='Ready';return;}
+  if(state.phase!=='play')return;
+  const t=songT(),r=G.judge(state.cur.chart,myColor(),t,done,state.cur.win);
+  if(r.k==='x')return;
+  done.add(r.n);send(r.k,r.n,r.d);
+  if(r.k==='h'){flash(Math.abs(r.d)<.12?'Perfect':'In tune');buzz(20);}else{flash('Too early');buzz([60,40,60]);}
+}
+$('pad').addEventListener('pointerdown',e=>{e.preventDefault();tap();});
+$('pad').addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();tap();}});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+setInterval(()=>{
+  if(!state||state.phase!=='play'||myColor()<0)return;const t=songT(),c=state.cur,mine=myColor();
+  c.chart.forEach(([nt,col],i)=>{if(col===mine&&!done.has(i)&&t>nt+c.win){done.add(i);flash('Missed');buzz([60,40,60]);}});
+},60);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "now < 1799107200000 && $room.matches(/^[A-Z]{4}$/)",
+        ".write": "now < 1799107200000 && $room.matches(/^[A-Z]{4}$/)",
+        "state": { ".validate": "newData.isString() && newData.val().length < 30000" },
+        "players": {
+          "$pid": {
+            ".validate": "$pid.length <= 12 && newData.hasChildren(['n', 'on'])",
+            "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14" },
+            "on": { ".validate": "newData.isBoolean()" },
+            "j": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "taps": {
+          "$tap": {
+            ".validate": "newData.hasChildren(['p', 'r', 'k', 'n', 'd'])",
+            "p": { ".validate": "newData.isString() && newData.val().length <= 12" },
+            "r": { ".validate": "newData.isNumber()" },
+            "k": { ".validate": "newData.isString() && newData.val().length === 1" },
+            "n": { ".validate": "newData.isNumber()" },
+            "d": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

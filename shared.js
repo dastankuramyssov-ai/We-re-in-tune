@@ -1,0 +1,117 @@
+/* We're in tune: everything the big screen and the phones have in common. */
+(function () {
+  'use strict';
+  const COLORS = [
+    { name: 'Red',    hex: '#E0243A', ink: '#FFFFFF', icon: 'M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z' },
+    { name: 'Blue',   hex: '#1F6FE5', ink: '#FFFFFF', icon: 'M10.9 1.4L13.1 1.4L13.1 12.0L10.9 12.0zM12.0 6.8L15.6 3.4L16.9 4.9L12.0 9.4zM12.0 9.4L7.1 4.9L8.4 3.4L12.0 6.8zM20.6 5.7L21.7 7.7L12.6 13.0L11.4 11.0zM16.5 9.4L21.2 10.8L20.6 12.7L14.3 10.7zM14.3 10.7L15.7 4.2L17.6 4.6L16.5 9.4zM21.7 16.3L20.6 18.3L11.4 13.0L12.6 11.0zM16.5 14.6L17.6 19.4L15.7 19.8L14.3 13.3zM14.3 13.3L20.6 11.3L21.2 13.2L16.5 14.6zM13.1 22.6L10.9 22.6L10.9 12.0L13.1 12.0zM12.0 17.2L8.4 20.6L7.1 19.1L12.0 14.6zM12.0 14.6L16.9 19.1L15.6 20.6L12.0 17.2zM3.4 18.3L2.3 16.3L11.4 11.0L12.6 13.0zM7.5 14.6L2.8 13.2L3.4 11.3L9.7 13.3zM9.7 13.3L8.3 19.8L6.4 19.4L7.5 14.6zM2.3 7.7L3.4 5.7L12.6 11.0L11.4 13.0zM7.5 9.4L6.4 4.6L8.3 4.2L9.7 10.7zM9.7 10.7L3.4 12.7L2.8 10.8L7.5 9.4z' },
+    { name: 'Yellow', hex: '#FFC21A', ink: '#16243F', icon: 'M12 1.800a1.700 1.700 0 0 1 1.700 1.700v.5c3 .8 4.900 3.300 4.900 6.500v4.200l2.300 2.900v1.200H3.100v-1.200l2.300-2.900v-4.200c0-3.200 1.900-5.700 4.900-6.500v-.5A1.700 1.700 0 0 1 12 1.800zM9.300 20h5.400a2.700 2.700 0 0 1-5.400 0z' },
+    { name: 'Green',  hex: '#0F9457', ink: '#FFFFFF', icon: 'M12 1.500l5.200 6.500h-2.700l4.300 5.300h-3l4.700 5.700h-6.900v3.500h-3.200V19H3.500l4.700-5.700h-3L9.500 8H6.800z' },
+    { name: 'Purple', hex: '#7A3BD1', ink: '#FFFFFF', icon: 'M20.500 15.200A9.500 9.500 0 1 1 9.300 2.700a8 8 0 0 0 11.200 12.500z' },
+    { name: 'Orange', hex: '#FF7A1A', ink: '#16243F', icon: 'M12 7.200c5.200 0 8.800 3 8.800 7.300S17 22.300 12 22.300s-8.800-3.500-8.800-7.800S6.800 7.200 12 7.200zM12.600 6.200c.2-3 2.600-4.700 6.300-4.500-.2 3-2.600 4.700-6.300 4.500z' },
+    { name: 'Pink',   hex: '#FF8CC6', ink: '#16243F', icon: 'M12 21.300S2 15.300 2 8.600C2 5.400 4.400 3.200 7.200 3.200c2 0 3.800 1.100 4.800 2.900 1-1.800 2.800-2.900 4.800-2.900C19.600 3.200 22 5.400 22 8.600c0 6.700-10 12.700-10 12.700z' },
+    { name: 'Black',  hex: '#16181D', ink: '#FFFFFF', icon: 'M8.200 4.300L20 1.800v14.400a3.500 3 0 1 1-2.500-2.900V7.200l-6.800 1.500v10a3.500 3 0 1 1-2.500-2.900z' }
+  ];
+
+  /* Songs are written as note:beats. Old melodies, own arrangement, played by the browser. */
+  const P = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+  const midi = s => { const m = /^([A-G]#?)(\d)$/.exec(s); return 12 * (+m[2] + 1) + P[m[1]]; };
+
+  const JB_VERSE = 'G4:1 E5:1 D5:1 C5:1 | G4:3 G4:.5 G4:.5 | G4:1 E5:1 D5:1 C5:1 | A4:4 | A4:1 F5:1 E5:1 D5:1 | B4:4 | G5:1 G5:1 F5:1 D5:1 | E5:4 | ' +
+    'G4:1 E5:1 D5:1 C5:1 | G4:4 | G4:1 E5:1 D5:1 C5:1 | A4:3 A4:1 | A4:1 F5:1 E5:1 D5:1 | G5:1 G5:1 G5:1 G5:1 | A5:1 G5:1 F5:1 D5:1 | C5:2 G5:2';
+  const JB_CHORUS = 'E5:1 E5:1 E5:2 | E5:1 E5:1 E5:2 | E5:1 G5:1 C5:1.5 D5:.5 | E5:4 | F5:1 F5:1 F5:1.5 F5:.5 | F5:1 E5:1 E5:1 E5:.5 E5:.5 | E5:1 D5:1 D5:1 E5:1 | D5:2 G5:2 | ' +
+    'E5:1 E5:1 E5:2 | E5:1 E5:1 E5:2 | E5:1 G5:1 C5:1.5 D5:.5 | E5:4 | F5:1 F5:1 F5:1.5 F5:.5 | F5:1 E5:1 E5:1 E5:.5 E5:.5 | G5:1 G5:1 F5:1 D5:1 | C5:4';
+  const WW_A = 'C5:1 C5:.5 D5:.5 C5:.5 B4:.5 | A4:1 A4:1 A4:1 | D5:1 D5:.5 E5:.5 D5:.5 C5:.5 | B4:1 G4:1 G4:1 | E5:1 E5:.5 F5:.5 E5:.5 D5:.5 | C5:1 A4:1 G4:.5 G4:.5 | A4:1 D5:1 B4:1 | C5:2 G4:1';
+  const WW_B = 'C5:1 C5:1 C5:1 | B4:2 B4:1 | C5:1 B4:1 A4:1 | G4:2 D5:1 | E5:1 D5:1 C5:1 | G5:1 G4:1 G4:.5 G4:.5 | A4:1 D5:1 B4:1 | C5:2 G4:1';
+  const ww_a = 'C F D G E Am G C', ww_b = 'C G Am G C C G C';
+
+  /* use: which beats of the bar may become a square. Each part is a little busier than the last. */
+  const SONGS = {
+    jingle: { title: 'Jingle Bells', bpm: 100, bar: 4, intro: 2, parts: [
+      { notes: JB_VERSE, chords: 'C C C F F G G C C C C F F G G C', use: [0, 2] },
+      { notes: JB_CHORUS, chords: 'C C C C F C D G C C C C F C G C', use: [0, 1, 2, 3] } ] },
+    wish: { title: 'We Wish You a Merry Christmas', bpm: 126, bar: 3, intro: 3, parts: [
+      { notes: WW_A, chords: ww_a, use: [0] }, { notes: WW_B, chords: ww_b, use: [0, 2] },
+      { notes: WW_A, chords: ww_a, use: [0, 1] }, { notes: WW_B, chords: ww_b, use: [0, 1, 2] },
+      { notes: WW_A, chords: ww_a, use: [0, 1, 2] } ] }
+  };
+  const CHORDS = { C: [48, 52, 55], F: [53, 57, 60], G: [55, 59, 62], D: [50, 54, 57], Am: [57, 60, 64], E: [52, 56, 59] };
+
+  function buildSong(id, speed) {
+    const s = SONGS[id], beat = 60 / (s.bpm * (speed || 1));
+    const melody = [], chords = [], spots = [];
+    let bar = s.intro;
+    s.parts.forEach(p => {
+      const bars = p.notes.split('|'), ch = p.chords.split(' ');
+      bars.forEach((b, i) => {
+        let at = 0;
+        b.trim().split(/\s+/).forEach(tok => {
+          const [n, d] = tok.split(':'), t = (bar * s.bar + at) * beat;
+          melody.push({ t, m: midi(n), d: +d * beat });
+          if (p.use.includes(at)) spots.push(t);
+          at += +d;
+        });
+        if (Math.abs(at - s.bar) > 1e-9) throw new Error('Bar length wrong: ' + b);
+        chords.push({ t: bar * s.bar * beat, notes: CHORDS[ch[i]] });
+        bar++;
+      });
+    });
+    return { id, title: s.title, beat, bar: s.bar, bars: bar, intro: s.intro, melody, chords, spots, end: bar * s.bar * beat };
+  }
+
+  function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  /* Share the squares out evenly. One color never gets two squares closer than GAP seconds. */
+  const GAP = 1.5;
+  function makeChart(song, colors, seed) {
+    const r = rng(seed), n = Array(colors).fill(0), last = Array(colors).fill(-9), out = [];
+    let prev = -1;
+    song.spots.forEach(t => {
+      let ok = [...n.keys()].filter(c => t - last[c] >= GAP);
+      if (ok.length > 1) ok = ok.filter(c => c !== prev);
+      if (!ok.length) return;
+      const min = Math.min(...ok.map(c => n[c])); ok = ok.filter(c => n[c] === min);
+      const c = ok[Math.floor(r() * ok.length)];
+      n[c]++; last[c] = t; prev = c; out.push([Math.round(t * 1000) / 1000, c]);
+    });
+    return out;
+  }
+
+  /* What does a tap at song time t mean for this color? done = Set of note numbers already used. */
+  const EARLY = 0.9;
+  function judge(chart, color, t, done, win) {
+    let best = -1, bd = 9;
+    chart.forEach(([nt, c], i) => {
+      if (c !== color || done.has(i)) return;
+      const d = Math.abs(t - nt); if (d < bd) { bd = d; best = i; }
+    });
+    if (best < 0) return { k: 'x' };
+    const d = t - chart[best][0];
+    if (Math.abs(d) <= win) return { k: 'h', n: best, d };
+    if (d < 0 && d >= -EARLY) return { k: 'e', n: best, d };   // too early: this square is spent
+    return { k: 'x' };                                          // nothing near: harmless
+  }
+
+  function connect() {
+    const L = window.Lib, cfg = window.GAME_CONFIG || {};
+    if (!/^https?:\/\//.test(cfg.databaseURL || '')) throw new Error('config.js has no databaseURL');
+    try { localStorage.removeItem('firebase:previous_websocket_failure'); } catch (e) {}
+    const db = L.getDatabase(L.initializeApp({ databaseURL: cfg.databaseURL }));
+    const net = { db, offset: 0, online: false, watch: [] };
+    L.onValue(L.ref(db, '.info/serverTimeOffset'), s => { net.offset = s.val() || 0; });
+    L.onValue(L.ref(db, '.info/connected'), s => { net.online = !!s.val(); net.watch.forEach(f => f(net.online)); });
+    /* The library waits up to 5 minutes between retries. A party cannot, so we nudge it ourselves. */
+    let downSince = Date.now(), last = Date.now();
+    net.watch.push(on => { if (!on) { downSince = Date.now(); last = downSince - 4500; } });
+    const nudge = () => { last = Date.now(); try { localStorage.removeItem('firebase:previous_websocket_failure'); } catch (e) {} L.goOffline(db); L.goOnline(db); };
+    setInterval(() => { if (!net.online && !document.hidden && Date.now() - last > 7000) nudge(); }, 500);
+    window.addEventListener('online', () => setTimeout(() => { if (!net.online) nudge(); }, 300));
+    net.now = () => Date.now() + net.offset;
+    net.ref = p => L.ref(db, p);
+    return net;
+  }
+  const svg = (i, cls) => `<svg class="${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${COLORS[i].ink}" d="${COLORS[i].icon}"/></svg>`;
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const id = n => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; const b = crypto.getRandomValues(new Uint8Array(n)); b.forEach(x => s += a[x % a.length]); return s; };
+
+  window.Game = { COLORS, SONGS, buildSong, makeChart, judge, connect, svg, store, id, rng, GAP };
+})();
