@@ -34,23 +34,41 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 .code{font:800 1.9rem Unbounded,sans-serif;letter-spacing:.08em}
 #lobby .bar{position:absolute;left:31rem;bottom:3.2rem}
 .people{display:flex;flex-wrap:wrap;gap:.8rem;align-content:flex-start;margin-top:1.2rem}
-.tag{font-size:1.75rem;font-weight:700;background:var(--snow);border:.18rem solid var(--ink);padding:.45rem 1rem;border-radius:.4rem;color:var(--ink)}
-.people.many{gap:.55rem}.people.many .tag{font-size:1.3rem;padding:.3rem .75rem}
+.tag{display:inline-flex;align-items:center;font-size:1.75rem;font-weight:700;background:var(--snow);border:.18rem solid var(--ink);padding:.35rem .5rem .35rem .9rem;border-radius:.4rem;color:var(--ink)}
+.people.many{gap:.55rem}.people.many .tag{font-size:1.3rem;padding:.2rem .35rem .2rem .65rem}
 .tag.off{opacity:.45;border-style:dashed}
 #count{font-size:2.1rem;font-weight:700}
 /* board */
 #board h1{font-size:3.4rem;max-width:57rem}
 #teams{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5rem;margin-top:2.4rem;max-width:57rem}
-.team{border-top:.35rem solid var(--ink);padding-top:.9rem;display:flex;flex-direction:column;min-height:27rem}
+.team button:not(.x){padding:.6rem 1rem}
+.team{border-top:.35rem solid var(--ink);padding-top:.9rem;display:flex;flex-direction:column;min-height:26rem}
 .team h2{font-size:1.7rem}
-.team .big{font-size:3.7rem;margin:.5rem 0 .1rem}
-.team ul{list-style:none;padding:0;margin:.7rem 0 1.1rem;font-size:1.4rem;font-weight:600;line-height:1.45;flex:1}
+.team .big{font-size:3.3rem;margin:.3rem 0 0}
+.team ul{list-style:none;padding:0;margin:.5rem 0 .8rem;font-size:1.35rem;font-weight:600;line-height:1.35;flex:1}
 .team li.off{opacity:.45}
 .team.best{border-color:var(--berry)}
 .team.best .big{color:var(--berry)}
 #board .side{position:absolute;right:4rem;top:3.2rem;width:12rem;text-align:center}
 #board .side .qr{padding:.7rem;margin-bottom:.6rem}
 #board .bar{position:absolute;left:4rem;bottom:3.2rem}
+/* removing a player: the cross asks once more before it acts */
+.x{font:700 1em/1 Onest,sans-serif;border:0;background:none;color:#5E7488;padding:0 .3em;margin-left:.25em;border-radius:.25em}
+.x:hover{background:var(--ice);color:var(--ink)}
+.x.sure{background:var(--berry);color:#fff;padding:.1em .5em}
+/* sync test */
+#sync h1{font-size:3.4rem}
+#syp{font-size:1.7rem;margin-top:.5rem;font-weight:600}
+#syl{position:absolute;left:4rem;right:4rem;top:21.2rem;display:grid;grid-template-columns:repeat(5,1fr);gap:1.1rem 2rem}
+.sy b{display:block;font-size:1.45rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sy .v{font-size:1.2rem;font-weight:600}
+.sy .s{display:block;position:relative;height:1rem;border-bottom:.14rem solid var(--ink);margin-bottom:.25rem}
+.sy .s::after{content:'';position:absolute;left:50%;bottom:0;width:.18rem;height:1rem;margin-left:-.09rem;background:var(--ink)}
+.sy i{position:absolute;bottom:-.5rem;width:.85rem;height:.85rem;margin-left:-.43rem;border-radius:.15rem;background:var(--berry);z-index:1}
+.sy.no{opacity:.5}
+#sync .bar{position:absolute;left:4rem;right:4rem;bottom:2.6rem}
+#sync input{width:22rem;accent-color:var(--berry)}
+#sync label{margin-left:2rem;font-weight:600}#sync output{font-weight:600}
 /* play */
 #play .title{position:absolute;left:4rem;top:1.9rem;font-size:1.5rem;font-weight:700}
 #play .ctl{position:absolute;right:2.4rem;bottom:1.4rem;display:flex;gap:1rem;align-items:center}
@@ -83,13 +101,18 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
   <h1>We’re in tune</h1>
   <div><div class="qr" id="qr1"></div><div class="where"><span id="url"></span><br>Room code <span class="code" id="code1"></span></div></div>
   <div><div id="count">Scan the code with your phone camera to join</div><div class="people" id="people"></div></div>
-  <div class="bar"><button class="main" id="mk" disabled>Make teams</button><button class="quiet" data-set>Settings</button></div>
+  <div class="bar"><button class="main" id="mk" disabled>Make teams</button><button data-sync>Test sync</button><button class="quiet" data-set>Settings</button></div>
 </section>
 
 <section class="view" id="board">
   <h1 id="bh"></h1><div id="teams"></div>
   <div class="side"><div class="qr" id="qr2"></div><span class="code" id="code2"></span></div>
-  <div class="bar"><button id="all">Everyone together</button><button class="quiet" id="shuffle">Shuffle teams</button><button class="quiet" id="tolobby">Back to joining</button><button class="quiet" data-set>Settings</button></div>
+  <div class="bar"><button id="all">Everyone together</button><button class="quiet" id="shuffle">Shuffle teams</button><button class="quiet" id="tolobby">Back to joining</button><button data-sync>Test sync</button><button class="quiet" data-set>Settings</button></div>
+</section>
+
+<section class="view" id="sync">
+  <h1>Tap on the click</h1><p id="syp"></p><div id="syl"></div>
+  <div class="bar"><button class="main" id="sydone">Done</button><label for="s_sync">Move squares</label><input type="range" id="s_sync" min="-400" max="400" step="20"><output></output></div>
 </section>
 
 <section class="view" id="play">
@@ -110,12 +133,9 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
   <div class="row"><label for="s_win">Tap window</label><input type="range" id="s_win" min="0.2" max="0.6" step="0.05"><output></output></div>
   <div class="row"><label for="s_speed">Song speed</label><input type="range" id="s_speed" min="0.8" max="1.2" step="0.05"><output></output></div>
   <div class="row"><label for="s_vol">Volume</label><input type="range" id="s_vol" min="0" max="1" step="0.05"><output></output></div>
-  <div class="row"><label for="s_sync">Move squares</label><input type="range" id="s_sync" min="-400" max="400" step="20"><output></output></div>
-  <p class="hint">Press "Test sync". Each click should sound exactly as the square meets the line. If the square is late, move it earlier.</p>
-  <canvas id="sync" height="70" style="width:100%;height:4.4rem;display:block"></canvas>
-  <div class="bar" style="margin-top:1rem"><button id="synctest">Test sync</button><button id="bots">Add 4 test players</button><button class="quiet" id="newroom">New room</button><button class="main" id="done" style="margin-left:auto">Done</button></div>
+  <div class="bar" style="margin-top:1.4rem"><button id="bots">Add 4 test players</button><button id="nobots">Remove test players</button><button class="quiet" id="newroom">New room</button><button class="main" id="done" style="margin-left:auto">Done</button></div>
 </dialog>
 
-<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js"></script><script src="host.js"></script>
+<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=2"></script><script src="host.js?v=2"></script>
 </body>
 </html>

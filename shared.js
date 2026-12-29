@@ -77,7 +77,7 @@
   }
 
   /* What does a tap at song time t mean for this color? done = Set of note numbers already used. */
-  const EARLY = 0.9;
+  const EARLY = 0.7;
   function judge(chart, color, t, done, win) {
     let best = -1, bd = 9;
     chart.forEach(([nt, c], i) => {
@@ -109,9 +109,10 @@
     net.ref = p => L.ref(db, p);
     return net;
   }
+  const ms = d => { const a = Math.abs(Math.round(d)); return a <= 30 ? 'Spot on' : a + (d < 0 ? ' ms early' : ' ms late'); };
   const svg = (i, cls) => `<svg class="${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${COLORS[i].ink}" d="${COLORS[i].icon}"/></svg>`;
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const id = n => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; const b = crypto.getRandomValues(new Uint8Array(n)); b.forEach(x => s += a[x % a.length]); return s; };
 
-  window.Game = { COLORS, SONGS, buildSong, makeChart, judge, connect, svg, store, id, rng, GAP };
+  window.Game = { COLORS, SONGS, buildSong, makeChart, judge, connect, svg, ms, store, id, rng, GAP };
 })();

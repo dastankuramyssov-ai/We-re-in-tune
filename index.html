@@ -27,15 +27,17 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
 /* The whole phone is the button. */
 #pad{touch-action:none;padding:0;border:0;align-items:stretch;justify-content:space-between;font:inherit;width:100%;color:inherit}
 #pad .top,#pad .bot{padding:max(22px,env(safe-area-inset-top)) 24px 0;text-align:center;font-weight:600;font-size:20px}
-#pad .bot{padding:0 24px max(30px,env(safe-area-inset-bottom));min-height:112px;font:800 30px/1.15 Unbounded,Onest,sans-serif;letter-spacing:-.01em}
+#pad .bot{padding:0 24px max(30px,env(safe-area-inset-bottom));min-height:128px;font:800 27px/1.2 Unbounded,Onest,sans-serif;letter-spacing:-.01em}
 #pad .mid{flex:1;display:grid;place-items:center;min-height:0}
 #pad svg{width:min(62vw,44vh);height:min(62vw,44vh);transition:transform .16s cubic-bezier(.2,1.6,.4,1)}
 #pad.down svg{transform:scale(.84);transition-duration:.04s}
 #pad.wait{opacity:.55}
+.ring{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:10px solid currentColor;pointer-events:none;animation:ring .45s ease-out forwards}
+@keyframes ring{from{transform:scale(.3);opacity:.9}to{transform:scale(2.1);opacity:0}}
 #net{position:absolute;left:0;right:0;top:0;background:var(--ink);color:#fff;text-align:center;font-weight:600;font-size:16px;padding:max(10px,env(safe-area-inset-top)) 16px 10px;display:none;z-index:5}
 #net.on{display:block}
 @media (orientation:landscape) and (max-height:480px){#pad .bot{min-height:64px}h1{font-size:28px}form{margin-top:12px}}
-@media (prefers-reduced-motion:reduce){#pad svg{transition:none}}
+@media (prefers-reduced-motion:reduce){#pad svg{transition:none}.ring{animation-name:fade}@keyframes fade{from{opacity:.8}to{opacity:0}}}
 </style>
 </head>
 <body>
@@ -58,20 +60,20 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
 
 <button class="view" id="pad" type="button"><span class="top" id="pt"></span><span class="mid" id="pi"></span><span class="bot" id="pb" role="status"></span></button>
 
-<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js"></script>
+<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=2"></script>
 <script>
 (function(){
 'use strict';
 const $=i=>document.getElementById(i),G=window.Game,L=window.Lib;
 let net,room='',me=null,name='',state=null,joined=false,seen=false,unsub=[];
-let song=null,done=new Set(),missed=new Set(),padText='',flashT=0,readyRound=-1,wake=null;
+let synced=[],syncRound=0,lastTap=0,done=new Set(),missed=new Set(),padText='',flashT=0,readyRound=-1,wake=null;
 
 function view(v){['join','msg','pad'].forEach(x=>$(x).classList.toggle('on',x===v));
   document.querySelector('meta[name=theme-color]').content=v==='pad'?$('pad').style.background||'#DDE9F1':'#DDE9F1';}
 function say(h,p){$('mh').textContent=h;$('mp').textContent=p||'';view('msg');}
 
 try{net=G.connect();}catch(e){say('Not set up yet','The game cannot find its database. The host needs to check config.js.');return;}
-net.watch.push(on=>{$('net').classList.toggle('on',!on);if(on&&joined)announce();});
+net.watch.push(on=>{$('net').classList.toggle('on',!on);if(on&&joined)back();});
 setTimeout(()=>{if(!net.online)$('net').textContent='No connection. Try switching between Wi-Fi and mobile data.';},8000);
 
 const q=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
@@ -103,25 +105,31 @@ function announce(){
   L.onDisconnect(net.ref(`rooms/${room}/players/${me}/on`)).set(false).catch(()=>{});
   return L.set(p,{n:name,on:!document.hidden,j:Math.round(net.now())});
 }
+/* We were away and return. If the host took us off the list meanwhile, the database refuses this and we go to the start page. */
+function back(){
+  if(!seen)return announce().catch(()=>{});
+  L.onDisconnect(net.ref(`rooms/${room}/players/${me}/on`)).set(false).catch(()=>{});
+  return L.set(net.ref(`rooms/${room}/players/${me}/on`),!document.hidden).catch(e=>{if(joined&&/permission/i.test(e.message))leave();});
+}
 function enter(){
   joined=true;seen=false;unsub.forEach(f=>f());unsub=[];
   announce().then(()=>{seen=true;}).catch(()=>{});
-  unsub.push(L.onValue(net.ref(`rooms/${room}/players/${me}`),s=>{ if(!s.exists()&&seen&&joined)return leave();
+  unsub.push(L.onValue(net.ref(`rooms/${room}/players/${me}`),s=>{ if(seen&&joined&&(!s.exists()||!s.val().n))return leave();
     // an old, broken connection can mark us absent after we are already back
-    if(s.exists()&&s.val().on===false&&net.online&&!document.hidden)setTimeout(()=>{if(joined&&net.online&&!document.hidden)announce().catch(()=>{});},150); }));
+    if(s.exists()&&s.val().on===false&&net.online&&!document.hidden)setTimeout(()=>{if(joined&&net.online&&!document.hidden)back();},150); }));
   unsub.push(L.onValue(net.ref(`rooms/${room}/state`),s=>{ if(!s.exists())return; let v;try{v=JSON.parse(s.val());}catch(e){return;} onState(v); }));
   awake();
 }
-function leave(){joined=false;unsub.forEach(f=>f());unsub=[];L.onDisconnect(net.ref(`rooms/${room}/players/${me}/on`)).cancel().catch(()=>{});view('join');$('err').textContent='The host took you off the list. You can join again.';}
+function leave(){if(!joined)return;joined=false;unsub.forEach(f=>f());unsub=[];L.onDisconnect(net.ref(`rooms/${room}/players/${me}/on`)).cancel().catch(()=>{});view('join');$('err').textContent='The host removed you from the game. Press Join to come back.';}
 document.addEventListener('visibilitychange',()=>{
   if(!joined)return;
   if(document.hidden){L.set(net.ref(`rooms/${room}/players/${me}/on`),false).catch(()=>{});}
-  else{announce().catch(()=>{});awake();}
+  else{back();awake();}
 });
 async function awake(){try{if('wakeLock'in navigator)wake=await navigator.wakeLock.request('screen');}catch(e){}}
-document.addEventListener('pointerdown',()=>{if(joined&&(!wake||wake.released))awake();});
+document.addEventListener('touchend',()=>{if(joined&&(!wake||wake.released))awake();});
 
-function myColor(){const c=state&&state.cur;return c&&c.assign&&me in c.assign?c.assign[me]:-1;}
+function myColor(){if(state&&state.phase==='sync')return 7;const c=state&&state.cur;return c&&c.assign&&me in c.assign?c.assign[me]:-1;}
 function pad(top,text,wait){const c=myColor(),C=G.COLORS[c],b=$('pad');
   b.style.background=C.hex;b.style.color=C.ink;if($('pi').dataset.c!==String(c)){$('pi').innerHTML=G.svg(c);$('pi').dataset.c=c;}
   b.setAttribute('aria-label',C.name+' button');$('pt').textContent=top;if(performance.now()>flashT)$('pb').textContent=text;padText=text;b.classList.toggle('wait',!!wait);view('pad');}
@@ -132,6 +140,10 @@ function onState(v){
   const old=state;state=v;const c=v.cur,mine=myColor();
   if(!old||!old.cur||!c||old.cur.round!==c.round){done=new Set();missed=new Set();}
   if(c&&c.from)c.chart&&c.chart.forEach(([t],i)=>{if(t<c.from)done.add(i);});
+  if(v.phase==='sync'){
+    if(syncRound!==v.sync.round){syncRound=v.sync.round;synced=[];}
+    return pad(syncTop(),synced.length?G.ms(synced[synced.length-1]):'Tap when the square reaches the box');
+  }
   if(v.phase==='lobby')return say(`You're in, ${name}`,'Watch the big screen. The host is waiting for everyone to join.');
   if(v.phase==='board'){
     const t=v.teams.findIndex(x=>x.m.includes(me));
@@ -142,25 +154,38 @@ function onState(v){
     return say(`Team ${c.team+1} is playing`,'Cheer for them. Keep this page open for your turn.');
   }
   const C=G.COLORS[mine];
-  if(v.phase==='ready')pad(name,readyRound===c.round?'Ready':`You are ${C.name.toLowerCase()}. Tap!`);
+  if(v.phase==='ready')pad(name,readyRound===c.round?READY:`You are ${C.name.toLowerCase()}. Tap!`);
   if(v.phase==='play')pad(name,'');
   if(v.phase==='pause')pad(name,'Paused',true);
   if(v.phase==='result')say(v.win?'You were in tune':'Out of tune',`${v.score}% of the squares were on time. The rest is on the big screen.`);
 }
+const READY='Ready. Tap again to play your note';
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+function syncTop(){return synced.length<3?name:`${name}, on average: ${G.ms(avg(synced)).toLowerCase()}`;}
 const songT=()=>(net.now()-state.cur.startAt)/1000;
-function send(k,n,d){L.push(net.ref(`rooms/${room}/taps`),{p:me,r:state.cur.round,k,n,d:Math.round((d||0)*1000)}).catch(()=>{});}
+function send(k,n,d){L.push(net.ref(`rooms/${room}/taps`),{p:me,r:state.cur?state.cur.round:state.sync.round,k,n,d:Math.round((d||0)*1000)}).catch(()=>{});}
 
-function tap(){
+function ring(x,y){ // every touch shows, whatever it means for the game
+  const b=$('pad'),r=document.createElement('span');r.className='ring';r.style.left=x+'px';r.style.top=y+'px';b.append(r);setTimeout(()=>r.remove(),480);
+  b.classList.add('down');setTimeout(()=>b.classList.remove('down'),90);
+}
+function tap(x,y){
   if(!state||myColor()<0)return;
-  const b=$('pad');b.classList.add('down');setTimeout(()=>b.classList.remove('down'),90);
-  if(state.phase==='ready'){buzz(20);readyRound=state.cur.round;send('r',0,0);padText='Ready';$('pb').textContent='Ready';return;}
+  ring(x==null?innerWidth/2:x,y==null?innerHeight/2:y);
+  if(state.phase==='sync'){
+    const s=state.sync,t=(net.now()-s.startAt)/1000,n=Math.round(t/s.period),d=t-n*s.period;if(n<1)return;
+    synced.push(d*1000);synced=synced.slice(-6);send('s',n,d);buzz(20);padText=G.ms(d*1000);$('pb').textContent=padText;$('pt').textContent=syncTop();return;
+  }
+  if(state.phase==='ready'){buzz(20);readyRound=state.cur.round;send('r',0,0);padText=READY;$('pb').textContent=READY;return;}
   if(state.phase!=='play')return;
   const t=songT(),r=G.judge(state.cur.chart,myColor(),t,done,state.cur.win);
-  if(r.k==='x')return;
+  if(r.k==='x'){if(performance.now()>flashT)flash('Wait for your square');return;}
   done.add(r.n);send(r.k,r.n,r.d);
   if(r.k==='h'){flash(Math.abs(r.d)<.12?'Perfect':'In tune');buzz(20);}else{flash('Too early');buzz([60,40,60]);}
 }
-$('pad').addEventListener('pointerdown',e=>{e.preventDefault();tap();});
+/* Phones: raw touches, the most dependable signal on iOS. Mouse and pen: pointer events. */
+$('pad').addEventListener('touchstart',e=>{e.preventDefault();lastTap=Date.now();for(const t of e.changedTouches)tap(t.clientX,t.clientY);},{passive:false});
+$('pad').addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&'ontouchstart'in window)return;e.preventDefault();if(Date.now()-lastTap<500)return;tap(e.clientX,e.clientY);});
 $('pad').addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();tap();}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('gesturestart',e=>e.preventDefault());
