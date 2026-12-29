@@ -24,49 +24,75 @@
   const WW_B = 'C5:1 C5:1 C5:1 | B4:2 B4:1 | C5:1 B4:1 A4:1 | G4:2 D5:1 | E5:1 D5:1 C5:1 | G5:1 G4:1 G4:.5 G4:.5 | A4:1 D5:1 B4:1 | C5:2 G4:1';
   const ww_a = 'C F D G E Am G C', ww_b = 'C G Am G C C G C';
 
+  /* "V lesu rodilas yolochka": Leonid Bekman, 1905. G4^ is the upbeat and already sounds in the key of the next verse. */
+  const yolka = last => 'E5:1 E5:1 D5:1 E5:1 | C5:1 G4:1 G4:1 G4:1 | E5:1 E5:1 F5:1 D5:1 | G5:3 G4:1 | A4:1 A4:1 F5:1 F5:1 | E5:1 D5:1 C5:1 G4:1 | E5:1 E5:1 D5:1 E5:1 | ' + (last ? 'C5:4' : 'C5:3 G4^:1');
+  const YOLKA = 'C C C+G G F C C+G C';
+  /* "Deck the Halls": traditional, words 1862 */
+  const deck = 'G5:1.5 F5:.5 E5:1 D5:1 | C5:1 D5:1 E5:1 C5:1 | D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 | C5:1 B4:1 C5:2 | G5:1.5 F5:.5 E5:1 D5:1 | C5:1 D5:1 E5:1 C5:1 | D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 | C5:1 B4:1 C5:2 | ' +
+    'D5:1.5 E5:.5 F5:1 D5:1 | E5:1.5 F5:.5 G5:1 D5:1 | E5:.5 F#5:.5 G5:1 A5:.5 B5:.5 C6:1 | B5:1 A5:1 G5:2 | G5:1.5 F5:.5 E5:1 D5:1 | C5:1 D5:1 E5:1 C5:1 | A5:.5 A5:.5 A5:.5 A5:.5 G5:1.5 F5:.5 | E5:1 D5:1 C5:2';
+  const DECK = 'C C G+C G+C C C G+C G+C G C C+G D+G C C F+C G+C';
+
   /* use: which beats of the bar may become a square. Each part is a little busier than the last. */
   const SONGS = {
     jingle: { title: 'Jingle Bells', bpm: 100, bar: 4, intro: 2, parts: [
       { notes: JB_VERSE, chords: 'C C C F F G G C C C C F F G G C', use: [0, 2] },
       { notes: JB_CHORUS, chords: 'C C C C F C D G C C C C F C G C', use: [0, 1, 2, 3] } ] },
-    wish: { title: 'We Wish You a Merry Christmas', bpm: 126, bar: 3, intro: 3, parts: [
+    wish: { title: 'We Wish You a Merry Christmas', bpm: 126, bar: 3, intro: 3, up: 'G4', parts: [
       { notes: WW_A, chords: ww_a, use: [0] }, { notes: WW_B, chords: ww_b, use: [0, 2] },
       { notes: WW_A, chords: ww_a, use: [0, 1] }, { notes: WW_B, chords: ww_b, use: [0, 1, 2] },
-      { notes: WW_A, chords: ww_a, use: [0, 1, 2] } ] }
+      { notes: WW_A, chords: ww_a, use: [0, 1, 2] } ] },
+    /* the long ones: the key climbs, the voice changes, a quiet verse in the middle */
+    yolka: { title: 'В лесу родилась ёлочка', bpm: 138, bar: 4, intro: 2, up: 'G4', parts: [
+      { notes: yolka(), chords: YOLKA, use: [0, 2] }, { notes: yolka(), chords: YOLKA, use: [0, 2] },
+      { notes: yolka(), chords: YOLKA, use: [0, 2, 3], voice: 'low' }, { notes: yolka(), chords: YOLKA, use: [0, 1, 2, 3] },
+      { notes: yolka(), chords: YOLKA, use: [0, 2], key: 2, voice: 'soft' }, { notes: yolka(), chords: YOLKA, use: [0, 1, 2, 3], key: 2 },
+      { notes: yolka(), chords: YOLKA, use: [0, 2, 3], key: 4, voice: 'low' }, { notes: yolka(true), chords: YOLKA, use: [0, 1, 2, 3], key: 4, voice: 'full' } ] },
+    deck: { title: 'Deck the Halls', bpm: 144, bar: 4, intro: 2, parts: [
+      { notes: deck, chords: DECK, use: [0, 2] }, { notes: deck, chords: DECK, use: [0, 2, 3], voice: 'low' },
+      { notes: deck, chords: DECK, use: [0, 2], key: 2, voice: 'soft' }, { notes: deck, chords: DECK, use: [0, 1, 2, 3], key: 4, voice: 'full' } ] }
   };
   const CHORDS = { C: [48, 52, 55], F: [53, 57, 60], G: [55, 59, 62], D: [50, 54, 57], Am: [57, 60, 64], E: [52, 56, 59] };
 
+  /* The rules at a given speed. Faster songs bring squares closer together, so the tap window and the travel time shrink too. */
+  function pace(speed, win) {
+    const gap = 1.5 / Math.pow(Math.max(1, speed), .6), w = Math.round(Math.min(win, gap * .36) * 1000) / 1000;
+    return { gap, win: w, early: Math.round(Math.min(.7, gap - w - .05) * 1000) / 1000, travel: 4 / Math.sqrt(Math.max(1, speed)) };
+  }
+  const LEAD = 3.9; // seconds before the first square, whatever the speed
+
   function buildSong(id, speed) {
     const s = SONGS[id], beat = 60 / (s.bpm * (speed || 1));
-    const melody = [], chords = [], spots = [];
-    let bar = s.intro;
-    s.parts.forEach(p => {
-      const bars = p.notes.split('|'), ch = p.chords.split(' ');
+    const intro = Math.max(s.intro, Math.ceil(LEAD / (s.bar * beat) - .01)), melody = [], chords = [], spots = [];
+    let bar = intro;
+    if (s.up) melody.push({ t: (bar * s.bar - 1) * beat, m: midi(s.up), d: beat, voice: 'soft' });
+    s.parts.forEach((p, k) => {
+      const bars = p.notes.split('|'), ch = p.chords.split(' '), key = p.key || 0, nextKey = (s.parts[k + 1] || p).key || 0;
+      if (bars.length !== ch.length) throw new Error('Chords do not match the bars: ' + s.title);
       bars.forEach((b, i) => {
         let at = 0;
         b.trim().split(/\s+/).forEach(tok => {
-          const [n, d] = tok.split(':'), t = (bar * s.bar + at) * beat;
-          melody.push({ t, m: midi(n), d: +d * beat });
+          const [n, d] = tok.split(':'), t = (bar * s.bar + at) * beat, up = n.endsWith('^');
+          melody.push({ t, m: midi(n.replace('^', '')) + (up ? nextKey : key), d: +d * beat, voice: p.voice });
           if (p.use.includes(at)) spots.push(t);
           at += +d;
         });
         if (Math.abs(at - s.bar) > 1e-9) throw new Error('Bar length wrong: ' + b);
-        chords.push({ t: bar * s.bar * beat, notes: CHORDS[ch[i]] });
+        const h = ch[i].split('+').map(c => CHORDS[c].map(x => x + key));
+        chords.push({ t: bar * s.bar * beat, notes: h[0], half: h[1] || h[0], soft: p.voice === 'soft' });
         bar++;
       });
     });
-    return { id, title: s.title, beat, bar: s.bar, bars: bar, intro: s.intro, melody, chords, spots, end: bar * s.bar * beat };
+    return { id, title: s.title, beat, bar: s.bar, bars: bar, intro, melody, chords, spots, end: bar * s.bar * beat, key: (s.parts[s.parts.length - 1].key || 0) };
   }
 
   function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-  /* Share the squares out evenly. One color never gets two squares closer than GAP seconds. */
-  const GAP = 1.5;
-  function makeChart(song, colors, seed) {
+  /* Share the squares out evenly. One color never gets two squares closer than gap seconds. */
+  function makeChart(song, colors, seed, gap) {
     const r = rng(seed), n = Array(colors).fill(0), last = Array(colors).fill(-9), out = [];
     let prev = -1;
     song.spots.forEach(t => {
-      let ok = [...n.keys()].filter(c => t - last[c] >= GAP);
+      let ok = [...n.keys()].filter(c => t - last[c] >= gap - 1e-6);
       if (ok.length > 1) ok = ok.filter(c => c !== prev);
       if (!ok.length) return;
       const min = Math.min(...ok.map(c => n[c])); ok = ok.filter(c => n[c] === min);
@@ -77,8 +103,7 @@
   }
 
   /* What does a tap at song time t mean for this color? done = Set of note numbers already used. */
-  const EARLY = 0.7;
-  function judge(chart, color, t, done, win) {
+  function judge(chart, color, t, done, win, early) {
     let best = -1, bd = 9;
     chart.forEach(([nt, c], i) => {
       if (c !== color || done.has(i)) return;
@@ -87,7 +112,7 @@
     if (best < 0) return { k: 'x' };
     const d = t - chart[best][0];
     if (Math.abs(d) <= win) return { k: 'h', n: best, d };
-    if (d < 0 && d >= -EARLY) return { k: 'e', n: best, d };   // too early: this square is spent
+    if (d < 0 && d >= -early) return { k: 'e', n: best, d };   // too early: this square is spent
     return { k: 'x' };                                          // nothing near: harmless
   }
 
@@ -114,5 +139,6 @@
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const id = n => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; const b = crypto.getRandomValues(new Uint8Array(n)); b.forEach(x => s += a[x % a.length]); return s; };
 
-  window.Game = { COLORS, SONGS, buildSong, makeChart, judge, connect, svg, ms, store, id, rng, GAP };
+  const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  window.Game = { COLORS, SONGS, LEAD, count, pace, buildSong, makeChart, judge, connect, svg, ms, store, id, rng };
 })();

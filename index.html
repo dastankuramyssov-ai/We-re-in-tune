@@ -60,7 +60,7 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
 
 <button class="view" id="pad" type="button"><span class="top" id="pt"></span><span class="mid" id="pi"></span><span class="bot" id="pb" role="status"></span></button>
 
-<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=2"></script>
+<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=3"></script>
 <script>
 (function(){
 'use strict';
@@ -157,7 +157,8 @@ function onState(v){
   if(v.phase==='ready')pad(name,readyRound===c.round?READY:`You are ${C.name.toLowerCase()}. Tap!`);
   if(v.phase==='play')pad(name,'');
   if(v.phase==='pause')pad(name,'Paused',true);
-  if(v.phase==='result')say(v.win?'You were in tune':'Out of tune',`${v.score}% of the squares were on time. The rest is on the big screen.`);
+  if(v.phase==='result'){const n=(v.miss||{})[me];
+    say(n===0?'No mistakes':n==null?(v.win?'In tune':'Out of tune'):G.count(n,'mistake','mistakes'),`${c.team==='all'?'Together you were':'Your team was'} ${v.score}% in tune${v.win?' and finished the song':''}.`);}
 }
 const READY='Ready. Tap again to play your note';
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
@@ -178,7 +179,7 @@ function tap(x,y){
   }
   if(state.phase==='ready'){buzz(20);readyRound=state.cur.round;send('r',0,0);padText=READY;$('pb').textContent=READY;return;}
   if(state.phase!=='play')return;
-  const t=songT(),r=G.judge(state.cur.chart,myColor(),t,done,state.cur.win);
+  const t=songT(),r=G.judge(state.cur.chart,myColor(),t,done,state.cur.win,state.cur.early);
   if(r.k==='x'){if(performance.now()>flashT)flash('Wait for your square');return;}
   done.add(r.n);send(r.k,r.n,r.d);
   if(r.k==='h'){flash(Math.abs(r.d)<.12?'Perfect':'In tune');buzz(20);}else{flash('Too early');buzz([60,40,60]);}
