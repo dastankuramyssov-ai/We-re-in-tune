@@ -34,22 +34,24 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 #lobby .where{margin-top:1rem;font-size:1.3rem;overflow-wrap:anywhere}
 .code{font:800 1.9rem Unbounded,sans-serif;letter-spacing:.08em}
 #lobby .bar{position:absolute;left:31rem;right:2rem;bottom:3.2rem}
-.people{display:flex;flex-wrap:wrap;gap:.8rem;align-content:flex-start;margin-top:1.2rem}
-.tag{display:inline-flex;align-items:center;font-size:1.75rem;font-weight:700;background:var(--snow);border:.18rem solid var(--ink);padding:.35rem .5rem .35rem .9rem;border-radius:.4rem;color:var(--ink)}
-.people.many{gap:.55rem}.people.many .tag{font-size:1.3rem;padding:.2rem .35rem .2rem .65rem}
+#lobby .corner{position:absolute;right:3.4rem;top:4.6rem;display:flex;gap:.6rem}
+.people{display:flex;flex-wrap:wrap;gap:.75em;align-content:flex-start;margin-top:1.2rem;font-size:1rem}
+.tag{display:inline-flex;align-items:center;font-size:1.75em;font-weight:700;background:var(--snow);border:.18rem solid var(--ink);padding:.2em .28em .2em .28em;border-radius:.4rem;color:var(--ink)}
+.people.many{gap:.45em}.people.many .tag{font-size:1.3em;padding:.12em .25em .12em .3em}
 .tag.off{opacity:.45;border-style:dashed}
 #count{font-size:2.1rem;font-weight:700}
+.em{flex:none;display:inline-grid;place-items:center;width:1.4em;height:1.4em;border:.11em solid var(--ink);border-radius:.22em;margin-right:.4em}.em svg{width:80%;height:80%;display:block}
 /* board */
 #board h1{font-size:3.4rem;max-width:57rem}
 #teams{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5rem;margin-top:2.4rem;max-width:57rem}
-.team button:not(.x){padding:.6rem 1rem}
+.team button:not(.x){padding:.6rem 1rem}#teams.small{gap:1rem 1.2rem;margin-top:1.4rem}#teams.small .team{min-height:0}#teams.small .team button:not(.x){font-size:1em;padding:.3em .6em}#teams.small .team h2{font-size:1.25em}#teams.small .big{font-size:1.7em}#teams.small .sum{font-size:.85em}#teams.small ul{font-size:1em;margin:.3em 0 .5em}
 .team{border-top:.35rem solid var(--ink);padding-top:.9rem;display:flex;flex-direction:column;min-height:26rem}
 .team h2{font-size:1.7rem}
 .team .big{font-size:3.3rem;margin:.3rem 0 0}
 .team ul{list-style:none;padding:0;margin:.5rem 0 .8rem;font-size:1.35rem;font-weight:600;line-height:1.35;flex:1}
 .team li.off{opacity:.45}
 .team .sum{font-size:1.2rem;font-weight:600;line-height:1.3}
-.team li{display:flex;align-items:baseline}.team li .c{margin-left:auto;font-weight:700}
+.team li{display:flex;align-items:center;margin-bottom:.22em}.team li .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.team li .c{margin-left:auto;font-weight:700}
 .team.best{border-color:var(--berry)}
 .team.best .big{color:var(--berry)}
 #board .side{position:absolute;right:4rem;top:3.2rem;width:12rem;text-align:center}
@@ -96,8 +98,8 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 .who b{display:block;font-size:1.6rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who span{font-size:1.35rem;font-weight:600}
 .who.clean span{color:#0A6B3E}
-#rl.many{grid-template-columns:repeat(4,1fr);gap:.4rem 1.2rem;margin-top:1rem}#rl.five{grid-template-columns:repeat(5,1fr)}
-#rl.many .chip{width:2.6rem;height:2.6rem;border-radius:.3rem}#rl.many b{font-size:1.25rem;line-height:1.15}#rl.many span{font-size:1.1rem;line-height:1.15;display:block}
+#rl.many{grid-template-columns:repeat(4,1fr);gap:.4em 1.2em;margin-top:1rem}#rl.five{grid-template-columns:repeat(5,1fr)}#rl.six{grid-template-columns:repeat(6,1fr);gap:.3em .8em}
+#rl.many .chip{width:2.6em;height:2.6em;border-radius:.3em}#rl.many b{font-size:1.25em;line-height:1.15}#rl.many span{font-size:1.1em;line-height:1.15;display:block}#rl.six .chip{width:2.2em;height:2.2em}#rl.six .who{gap:.5em}
 /* awards hang from the line like decorations */
 #awards h1{font-size:5.6rem}
 #awards .bar{position:absolute;right:4rem;top:4rem}
@@ -124,17 +126,17 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 #d_song{grid-column:2}#hear{font-size:1.25rem;padding:.5rem .6rem}
 .row .seg{grid-column:2/-1}.row .seg button{padding:.5rem 1.1rem;font-size:1.25rem}
 /* own song */
-.own{border-top:.14rem solid var(--frost);margin-top:1rem;padding-top:1rem}
-.own p{margin:.2rem 0 .8rem}
+.own{border-top:.14rem solid var(--frost);margin-top:.6rem;padding-top:.6rem}
+.own p{margin:.1rem 0 .5rem;font-size:1.25rem}
 #rec h1{font-size:3.4rem}#rec p{font-size:1.7rem;margin-top:.6rem;font-weight:600;max-width:58rem}
 #recn{position:absolute;left:4rem;top:27rem;font-size:3rem}
 #rec .bar{position:absolute;left:4rem;bottom:3.2rem}
 #result .bar{position:absolute;right:4rem;top:4rem;flex-wrap:nowrap}
-dialog{border:.25rem solid var(--ink);border-radius:.6rem;background:var(--snow);color:var(--ink);padding:1.5rem 2.6rem;width:56rem;margin:auto;font-size:1.35rem}
+dialog{border:.25rem solid var(--ink);border-radius:.6rem;background:var(--snow);color:var(--ink);padding:1.2rem 2.6rem;width:60rem;margin:auto;font-size:1.35rem}
 dialog .bar button{font-size:1.25rem;padding:.6rem 1.1rem}
 dialog::backdrop{background:rgba(22,36,63,.45)}
-dialog h2{font-size:2.1rem;margin-bottom:.8rem}
-.row{display:grid;grid-template-columns:13rem 1fr 9rem;gap:1.2rem;align-items:center;padding:.5rem 0}
+dialog h2{font-size:1.9rem;margin-bottom:.4rem}
+.row{display:grid;grid-template-columns:13rem 1fr 9rem;gap:1.2rem;align-items:center;padding:.36rem 0}
 .row select,.row input{font:600 1.3rem Onest,sans-serif;width:100%;accent-color:var(--berry)}
 .row select{padding:.5rem;border:.16rem solid var(--ink);border-radius:.3rem;background:#fff;color:var(--ink);grid-column:2/-1}
 .hint{font-size:1.15rem;margin:.2rem 0 .8rem}
@@ -150,7 +152,8 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
   <h1>We’re in tune</h1>
   <div><div class="qr" id="qr1"></div><div class="where"><span id="url"></span><br>Room code <span class="code" id="code1"></span></div></div>
   <div><div id="count">Scan the code with your phone camera to join</div><div class="people" id="people"></div></div>
-  <div class="bar"><button class="main" id="mk" disabled>Make teams</button><button data-sync>Test sync</button><button class="quiet" data-set>Settings</button><button class="quiet" id="full">Full screen</button></div>
+  <div class="bar"><button class="main" id="mk" disabled>Make teams</button><button id="all0" disabled>Everyone together</button><button data-sync>Test sync</button></div>
+  <div class="corner"><button class="quiet" data-set>Settings</button><button class="quiet" id="full">Full screen</button></div>
 </section>
 
 <section class="view" id="board">
@@ -191,14 +194,15 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
   <div class="row"><label for="d_song">Song</label><select class="songs" id="d_song"></select><button id="hear">Listen</button></div>
   <div class="row"><span>Song speed</span><div class="seg speeds" role="radiogroup" aria-label="Song speed"></div></div>
   <div class="row"><span>View</span><div class="seg" id="s_view" role="radiogroup" aria-label="View"><button role="radio" data-v="one">One line for everyone</button><button role="radio" data-v="lanes">A line for each player</button></div></div>
+  <div class="row"><span>Ring on phones</span><div class="seg" id="s_ring" role="radiogroup" aria-label="Ring on phones"><button role="radio" data-v="all">Everyone together</button><button role="radio" data-v="on">Always</button><button role="radio" data-v="off">Never</button></div></div>
   <div class="row"><label for="s_lives">Lives</label><input type="range" id="s_lives" min="1" max="9" step="1"><output></output></div>
   <div class="row"><label for="s_win">Tap window</label><input type="range" id="s_win" min="0.2" max="0.6" step="0.05"><output></output></div>
   <div class="row"><label for="s_vol">Volume</label><input type="range" id="s_vol" min="0" max="1" step="0.05"><output></output></div>
   <div class="own"><b>Add your own song</b><p id="owntext"></p>
     <div class="bar"><button id="ownfile">Choose an audio file</button><button id="ownrec">Tap the squares</button><input type="file" id="ownpick" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" hidden></div></div>
-  <div class="bar" style="margin-top:1.4rem"><button id="bots">Add 4 test players</button><button id="nobots">Remove test players</button><button class="quiet" id="newroom">New room</button><button class="main" id="done" style="margin-left:auto">Done</button></div>
+  <div class="bar" style="margin-top:.9rem"><button id="bots">Add 4 test players</button><button id="nobots">Remove test players</button><button class="quiet" id="newroom">New room</button><button class="main" id="done" style="margin-left:auto">Done</button></div>
 </dialog>
 
-<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=5"></script><script src="host.js?v=5"></script>
+<script src="vendor.js"></script><script src="config.js"></script><script src="emblems.js?v=6"></script><script src="shared.js?v=6"></script><script src="host.js?v=6"></script>
 </body>
 </html>

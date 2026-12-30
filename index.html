@@ -24,6 +24,21 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
 .btn:disabled{opacity:.5}
 :focus-visible{outline:4px solid #1F6FE5;outline-offset:3px}
 .err{color:var(--berry);font-weight:600;min-height:1.5em}
+/* the own emblem and the choice of another one */
+#mine{display:none;margin-bottom:22px}#mine.on{display:block}
+.tile{display:grid;place-items:center;border:4px solid var(--ink);border-radius:14px;width:112px;height:112px}
+.tile svg{width:74%;height:74%}
+.line{font:700 18px Onest,system-ui,sans-serif;color:var(--ink);background:var(--snow);border:3px solid var(--ink);border-radius:6px;padding:13px 18px;margin-top:20px;align-self:flex-start;display:none;touch-action:manipulation}
+.line.on{display:block}
+#pick.on{justify-content:flex-start}
+#pick h1{font-size:27px;margin-bottom:6px}
+#pg{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:11px;align-content:start;padding:12px 10px;margin:10px -10px 0}
+#pg button{aspect-ratio:1;border:3px solid var(--ink);border-radius:9px;padding:0;display:grid;place-items:center;touch-action:pan-y;transition:transform .12s}
+#pg button svg{width:74%;height:74%;pointer-events:none}
+#pg button:active{transform:scale(.9)}
+#pg button:disabled{opacity:.2;border-style:dashed}
+#pg button.own{box-shadow:0 0 0 4px var(--ice),0 0 0 9px var(--ink)}
+#pg button.ask{animation:ask .5s ease-in-out infinite alternate}@keyframes ask{to{transform:scale(.84)}}
 /* greetings from the people who wait */
 #cheer{display:none;margin-top:30px}#cheer.on{display:block}
 #ct{font-weight:600;margin-bottom:10px}
@@ -40,6 +55,14 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
 #pad svg{width:min(62vw,44vh);height:min(62vw,44vh);transition:transform .16s cubic-bezier(.2,1.6,.4,1)}
 #pad.down svg{transform:scale(.84);transition-duration:.04s}
 #pad.wait{opacity:.55}
+#pad .mid{position:relative}
+#pi{display:grid;place-items:center}
+/* the ring: it closes on the thin circle exactly when the own emblem fills the box on the big screen */
+#aim,#hoop{position:absolute;left:50%;top:50%;width:min(86vw,58vh);height:min(86vw,58vh);margin:calc(min(86vw,58vh)/-2) 0 0 calc(min(86vw,58vh)/-2);border-radius:50%;border:4px solid currentColor;opacity:0;pointer-events:none}
+#hoop{border-width:11px;will-change:transform,opacity}
+#pad.qte #aim{opacity:.4}
+#pad.qte.now #aim{opacity:1;border-width:11px}
+#pad.qte svg{width:min(50vw,35vh);height:min(50vw,35vh)}
 .ring{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:10px solid currentColor;pointer-events:none;animation:ring .45s ease-out forwards}
 @keyframes ring{from{transform:scale(.3);opacity:.9}to{transform:scale(2.1);opacity:0}}
 #net{position:absolute;left:0;right:0;top:0;background:var(--ink);color:#fff;text-align:center;font-weight:600;font-size:16px;padding:max(10px,env(safe-area-inset-top)) 16px 10px;display:none;z-index:5}
@@ -64,21 +87,42 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
   </form>
 </section>
 
-<section class="view" id="msg"><h1 id="mh"></h1><p id="mp"></p><div id="cheer"><p id="ct">Send a greeting to the big screen</p><div id="cb"></div></div></section>
+<section class="view" id="msg"><div id="mine"><div class="tile" id="mi"></div></div><h1 id="mh"></h1><p id="mp"></p><button class="line" id="mb" type="button">Choose another emblem</button><div id="cheer"><p id="ct">Send a greeting to the big screen</p><div id="cb"></div></div></section>
 
-<button class="view" id="pad" type="button"><span class="top" id="pt"></span><span class="mid" id="pi"></span><span class="bot" id="pb" role="status"></span></button>
+<section class="view" id="pick"><h1>Choose your emblem</h1><p id="pp" role="status"></p><div id="pg"></div><button class="btn" id="pk" type="button">Back</button></section>
 
-<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=5"></script>
+<button class="view" id="pad" type="button"><span class="top" id="pt"></span><span class="mid"><span id="pi"></span><i id="aim"></i><i id="hoop"></i></span><span class="bot" id="pb"></span></button>
+
+<script src="vendor.js"></script><script src="config.js"></script><script src="emblems.js?v=6"></script><script src="shared.js?v=6"></script>
 <script>
 (function(){
 'use strict';
 const $=i=>document.getElementById(i),G=window.Game,L=window.Lib;
 let net,room='',me=null,name='',state=null,joined=false,seen=false,unsub=[];
-let got=0,greetAt=0,lastStep='',synced=[],syncRound=0,lastTap=0,done=new Set(),missed=new Set(),padText='',flashT=0,readyRound=-1,wake=null;
+let got=0,greetAt=0,lastStep='',synced=[],syncRound=0,lastTap=0,done=new Set(),missed=new Set(),padText='',flashT=0,readyRound=-1,wake=null,picking=false,asked=-1,pickAt=0,askT=0,looping=false;
 
-function view(v){['join','msg','pad'].forEach(x=>$(x).classList.toggle('on',x===v));
+function view(v){if(v!=='pick')picking=false;['join','msg','pick','pad'].forEach(x=>$(x).classList.toggle('on',x===v));
   document.querySelector('meta[name=theme-color]').content=v==='pad'?$('pad').style.background||'#DDE9F1':'#DDE9F1';}
-function say(h,p,greet){$('mh').textContent=h;$('mp').textContent=p||'';$('cheer').classList.toggle('on',!!greet);view('msg');}
+function say(h,p,greet){ // while nothing is played, the own emblem can be changed here
+  const id=joined&&state&&state.em?state.em[me]:null,has=id!=null;$('mh').textContent=h;$('mp').textContent=p||'';$('cheer').classList.toggle('on',!!greet);
+  $('mine').classList.toggle('on',has);$('mb').classList.toggle('on',has&&IDLE.includes(state.phase));
+  if(has&&$('mi').dataset.c!==String(id)){$('mi').dataset.c=id;$('mi').innerHTML=G.svg(id);$('mi').style.background=G.emb(id).hex;$('mi').title=G.emb(id).what;}
+  view('msg');}
+const IDLE=['lobby','board','result','awards'];
+/* choosing: the big screen decides, so two people never end up with the same emblem */
+function marks(){const by={};Object.entries(state.em||{}).forEach(([p,i])=>{by[i]=p;});[...$('pg').children].forEach((b,i)=>{b.classList.toggle('own',by[i]===me);b.classList.toggle('ask',i===asked);b.disabled=by[i]!=null&&by[i]!==me;});}
+function openPick(){
+  if(!$('pg').firstChild)for(let i=0;i<G.EMBLEMS;i++){const b=document.createElement('button'),e=G.emb(i);b.type='button';b.style.background=e.hex;b.innerHTML=G.svg(i);b.setAttribute('aria-label',e.what);b.onclick=()=>want(i);$('pg').append(b);}
+  picking=true;asked=-1;$('pp').textContent='The pale ones belong to somebody else.';marks();view('pick');
+  const o=$('pg').querySelector('.own');if(o)$('pg').scrollTop=o.offsetTop-$('pg').offsetTop-$('pg').clientHeight/2+o.clientHeight/2;
+}
+function want(i){
+  if(Date.now()<pickAt)return;pickAt=Date.now()+350;if(state.em&&state.em[me]===i)return shut();
+  asked=i;marks();buzz(15);L.push(net.ref(`rooms/${room}/taps`),{p:me,r:0,k:'m',n:i,d:0}).catch(()=>{});
+  clearTimeout(askT);askT=setTimeout(()=>{if(picking&&asked===i){asked=-1;marks();$('pp').textContent='The big screen did not answer. Try again.';}},5000);
+}
+function shut(){picking=false;asked=-1;clearTimeout(askT);if(state)onState(state);}
+$('mb').onclick=openPick;$('pk').onclick=shut;
 
 try{net=G.connect();}catch(e){say('Not set up yet','The game cannot find its database. The host needs to check config.js.');return;}
 net.watch.push(on=>{$('net').classList.toggle('on',!on);if(on&&joined)back();});
@@ -86,9 +130,9 @@ setTimeout(()=>{if(!net.online)$('net').textContent='No connection. Try switchin
 
 const q=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 if(/^[A-Z]{4}$/.test(q)){room=q;$('codeRow').style.display='none';}
-$('name').value=G.store.get('wit_name')||'';
+$('name').value=G.store.get('wit2_name')||G.store.get('wit_name')||'';
 view('join');
-const saved=G.store.get('wit_me_'+room);
+const saved=G.store.get('wit2_me_'+room);
 if(room&&saved&&$('name').value){me=saved;rejoin();}
 
 async function rejoin(){  // the page was reloaded: go straight back in if the host still has us
@@ -103,8 +147,8 @@ $('f').addEventListener('submit',async e=>{
   try{
     const s=await Promise.race([L.get(net.ref(`rooms/${r}/state`)),new Promise((_,x)=>setTimeout(()=>x(new Error('slow')),9000))]);
     if(!s.exists()){$('err').textContent='No room with this code. Check the big screen.';return;}
-    room=r;name=n;me=G.store.get('wit_me_'+r)||G.id(8);
-    G.store.set('wit_me_'+r,me);G.store.set('wit_name',n);enter();
+    room=r;name=n;me=G.store.get('wit2_me_'+r)||G.id(8);
+    G.store.set('wit2_me_'+r,me);G.store.set('wit2_name',n);enter();
   }catch(x){$('err').textContent=/permission/i.test(x.message)?'The database refused. The host needs to publish the rules.':'Could not reach the game. Try mobile data instead of Wi-Fi.';}
   finally{$('go').disabled=false;}
 });
@@ -120,9 +164,9 @@ function back(){
   return L.set(net.ref(`rooms/${room}/players/${me}/on`),!document.hidden).then(()=>{if(!document.hidden)net.tune(room,me,4);}).catch(e=>{if(joined&&/permission/i.test(e.message))leave();});
 }
 function enter(){
-  joined=true;seen=false;unsub.forEach(f=>f());unsub=[];
+  let known=false;joined=true;seen=false;unsub.forEach(f=>f());unsub=[];
   announce().then(()=>{seen=true;net.tune(room,me,6);}).catch(()=>{});
-  unsub.push(L.onValue(net.ref(`rooms/${room}/players/${me}`),s=>{ if(seen&&joined&&(!s.exists()||!s.val().n))return leave();
+  unsub.push(L.onValue(net.ref(`rooms/${room}/players/${me}`),s=>{ const listed=s.exists()&&!!s.val().n;if(listed)known=true;else if(known&&seen&&joined)return leave(); // only somebody who was on the list can be taken off it
     // an old, broken connection can mark us absent after we are already back
     if(s.exists()&&s.val().on===false&&net.online&&!document.hidden)setTimeout(()=>{if(joined&&net.online&&!document.hidden)back();},150); }));
   unsub.push(L.onValue(net.ref(`rooms/${room}/state`),s=>{ if(!s.exists())return; let v;try{v=JSON.parse(s.val());}catch(e){return;} onState(v); }));
@@ -137,10 +181,11 @@ document.addEventListener('visibilitychange',()=>{
 async function awake(){try{if('wakeLock'in navigator)wake=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('touchend',()=>{if(joined&&(!wake||wake.released))awake();});
 
+function myEm(){const c=state&&state.cur;return state&&state.phase==='sync'?7:c&&c.em?c.em[c.assign[me]]:0;} // number of the own emblem in this round
 function myColor(){if(state&&state.phase==='sync')return 7;const c=state&&state.cur;return c&&c.assign&&me in c.assign?c.assign[me]:-1;}
-function pad(top,text,wait){const c=myColor(),C=G.COLORS[c],b=$('pad');
+function pad(top,text,wait){const c=myEm(),C=G.emb(c),b=$('pad');
   b.style.background=C.hex;b.style.color=C.ink;if($('pi').dataset.c!==String(c)){$('pi').innerHTML=G.svg(c);$('pi').dataset.c=c;}
-  b.setAttribute('aria-label',C.name+' button');$('pt').textContent=top;if(performance.now()>flashT)$('pb').textContent=text;padText=text;b.classList.toggle('wait',!!wait);view('pad');}
+  b.setAttribute('aria-label',C.what+' button');b.classList.toggle('qte',state.phase==='play'&&!!state.cur.ring);$('pt').textContent=top;if(performance.now()>flashT)$('pb').textContent=text;padText=text;b.classList.toggle('wait',!!wait);view('pad');}
 function flash(t){$('pb').textContent=t;flashT=performance.now()+750;setTimeout(()=>{if(performance.now()>=flashT-20)$('pb').textContent=padText;},760);}
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
 
@@ -148,6 +193,12 @@ function onState(v){
   const old=state;state=v;const c=v.cur,mine=myColor();
   if(!old||!old.cur||!c||old.cur.round!==c.round){done=new Set();missed=new Set();got=0;}
   const step=v.phase+((c||v.sync||{}).round||'');if(step!==lastStep){lastStep=step;if(v.phase==='sync'||v.phase==='ready')net.tune(room,me,4);} // set the clock before it matters
+  if(picking){ // the grid stays open until the big screen confirms, somebody else was faster, or the game goes on
+    if(!IDLE.includes(v.phase))picking=false;
+    else if(asked>=0&&(v.em||{})[me]===asked){picking=false;asked=-1;clearTimeout(askT);buzz(30);}
+    else{if(asked>=0&&Object.entries(v.em||{}).some(([p,i])=>i===asked&&p!==me)){asked=-1;$('pp').textContent='Somebody was faster. Choose another one.';}marks();return;}
+  }
+  const mineIs=(v.em||{})[me]==null?'':`You are the ${G.emb(v.em[me]).what}. `;
   if(c&&c.from)c.chart&&c.chart.forEach(([t],i)=>{if(t<c.from)done.add(i);});
   if(v.phase==='sync'){
     if(syncRound!==v.sync.round){syncRound=v.sync.round;synced=[];}
@@ -155,24 +206,38 @@ function onState(v){
   }
   if(v.phase==='awards'){const p=(v.prizes||[]).filter(x=>x.m.includes(me));if(p.length&&(!old||old.phase!=='awards'))buzz([80,60,80,60,160]);
     return p.length?say(p[p.length-1].name,`${p.map(x=>`${x.name}: ${x.text}`).join('. ')}. Congratulations!`):say('Awards','Look at the big screen.');}
-  if(v.phase==='lobby')return say(`You're in, ${name}`,'Watch the big screen. The host is waiting for everyone to join.');
+  if(v.phase==='lobby')return say(`You're in, ${name}`,mineIs+'The host is waiting for everyone to join.');
   if(v.phase==='board'){
     const t=v.teams.findIndex(x=>x.m.includes(me));
-    return say(t<0?`You're in, ${name}`:`You're in team ${t+1}`,t>=0&&v.teams[t].score!=null?`Your team was ${v.teams[t].score}% in tune.`:'Keep this page open. Your phone will light up in your color when it is your turn.');
+    return say(t<0?`You're in, ${name}`:`You're in team ${t+1}`,t>=0&&v.teams[t].score!=null?`Your team was ${v.teams[t].score}% in tune.`:mineIs+'Keep this page open. Your phone lights up when it is your turn.');
   }
   if(mine<0){
     if(v.phase==='result')return say('Round over','The result is on the big screen.');
     const t=v.teams.findIndex(x=>x.m.includes(me)),next=v.teams.findIndex((x,i)=>x.score==null&&i!==c.team);
+    if(c.team==='all')return say('Everyone is playing','You join in the next round. Cheer for them meanwhile.',v.phase!=='pause');
     return say(`Team ${c.team+1} is playing`,t>=0&&t===next?'Your team is next. Keep this page open and cheer for them meanwhile.':'Cheer for them, and keep this page open for your turn.',v.phase!=='pause');
   }
-  const C=G.COLORS[mine];
-  if(v.phase==='ready')pad(name,readyRound===c.round?READY:`You are the ${C.name.toLowerCase()} ${C.what}. Tap!`);
-  if(v.phase==='play')pad(name,'');
+  const C=G.emb(myEm());
+  if(v.phase==='ready')pad(name,readyRound===c.round?READY:`You are the ${C.what}. Tap!`);
+  if(v.phase==='play'){pad(name,padWait);if(!looping){looping=true;requestAnimationFrame(loop);}}
   if(v.phase==='pause')pad(name,'Paused',true);
   if(v.phase==='result'){const n=(v.miss||{})[me];
     say(n===0?'No mistakes':n==null?(v.win?'In tune':'Out of tune'):G.count(n,'mistake','mistakes'),(got?`${c.team==='all'?'You helped to hang':'You hung'} ${G.count(got,'decoration','decorations')} on the tree. `:'')+`${c.team==='all'?'Together you were':'Your team was'} ${v.score}% in tune${v.win?' and finished the song':''}.`);}
 }
 const READY='Ready. Tap again to play your note';
+/* The own quick time event: the ring starts wide and closes, and between two turns the phone counts the seconds. */
+let padWait='';const SPAN=1.6;
+function loop(){
+  const c=state&&state.cur,mine=myColor(),h=$('hoop'),b=$('pad');
+  if(!state||state.phase!=='play'||!c||!c.chart||mine<0){looping=false;padWait='';h.style.opacity=0;b.classList.remove('now');return;}
+  if(c.ring){
+    const t=songT(),n=c.chart.find((x,i)=>x[1]===mine&&!done.has(i)&&x[0]>t-c.win),d=n?n[0]-t:99,left=Math.ceil(d);
+    h.style.opacity=d<SPAN?Math.min(1,(SPAN-d)/.3):0;h.style.transform=`scale(${(d>0?1+d/SPAN*.95:1+d*.3).toFixed(3)})`;b.classList.toggle('now',Math.abs(d)<=Math.min(.14,c.win*.5));
+    const w=!n?'That was your last one':d<=c.win?'Now':d<SPAN?'Get ready':left>60?'':`Your turn in ${left}`;
+    if(w!==padWait){padWait=padText=w;if(performance.now()>flashT)$('pb').textContent=w;}
+  }
+  requestAnimationFrame(loop);
+}
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
 function syncTop(){return synced.length<3?name:`${name}, on average: ${G.ms(avg(synced)).toLowerCase()}`;}
 const songT=()=>(net.now()-state.cur.startAt)/1000;
@@ -192,11 +257,11 @@ function tap(x,y){
   if(state.phase==='ready'){buzz(20);readyRound=state.cur.round;send('r',0,0);padText=READY;$('pb').textContent=READY;return;}
   if(state.phase!=='play')return;
   const t=songT(),r=G.judge(state.cur.chart,myColor(),t,done,state.cur.win,state.cur.early);
-  if(r.k==='x'){if(performance.now()>flashT)flash(`Wait for your ${G.COLORS[myColor()].what}`);return;}
+  if(r.k==='x'){if(performance.now()>flashT)flash(`Wait for your ${G.emb(myEm()).what}`);return;}
   done.add(r.n);send(r.k,r.n,r.d);
   if(r.k==='h'){got++;flash(Math.abs(r.d)<.12?'Perfect':'In tune');buzz(20);}else{flash('Too early');buzz([60,40,60]);}
 }
-[6,0,1,2].forEach(i=>{const b=document.createElement('button'),C=G.COLORS[i];b.type='button';b.style.background=C.hex;b.innerHTML=G.svg(i);b.setAttribute('aria-label','Send a '+C.what);
+[6,0,1,2].forEach(i=>{const b=document.createElement('button'),C=G.emb(i);b.type='button';b.style.background=C.hex;b.innerHTML=G.svg(i);b.setAttribute('aria-label','Send a '+C.what);
   b.addEventListener('click',()=>{if(!state||!state.cur||Date.now()<greetAt)return;greetAt=Date.now()+900;send('w',i,0);buzz(15);$('cheer').classList.add('rest');setTimeout(()=>$('cheer').classList.remove('rest'),900);});$('cb').append(b);});
 /* Phones: raw touches, the most dependable signal on iOS. Mouse and pen: pointer events. */
 $('pad').addEventListener('touchstart',e=>{e.preventDefault();lastTap=Date.now();for(const t of e.changedTouches)tap(t.clientX,t.clientY);},{passive:false});
