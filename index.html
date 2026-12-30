@@ -24,6 +24,14 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
 .btn:disabled{opacity:.5}
 :focus-visible{outline:4px solid #1F6FE5;outline-offset:3px}
 .err{color:var(--berry);font-weight:600;min-height:1.5em}
+/* greetings from the people who wait */
+#cheer{display:none;margin-top:30px}#cheer.on{display:block}
+#ct{font-weight:600;margin-bottom:10px}
+#cb{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:420px}
+#cb button{aspect-ratio:1;border:3px solid var(--ink);border-radius:10px;padding:0;display:grid;place-items:center;touch-action:manipulation;transition:opacity .2s,transform .12s}
+#cb button:active{transform:scale(.88)}
+#cb svg{width:60%;height:60%}
+#cheer.rest button{opacity:.4}
 /* The whole phone is the button. */
 #pad{touch-action:none;padding:0;border:0;align-items:stretch;justify-content:space-between;font:inherit;width:100%;color:inherit}
 #pad .top,#pad .bot{padding:max(22px,env(safe-area-inset-top)) 24px 0;text-align:center;font-weight:600;font-size:20px}
@@ -45,7 +53,7 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
 
 <section class="view" id="join">
   <h1>We’re in tune</h1>
-  <p>Your phone becomes one color of the song. Tap when your square fills the box next to your name on the big screen.</p>
+  <p>Your phone becomes one emblem of the song. Tap when your emblem fills the box on the big screen.</p>
   <form id="f">
     <div id="codeRow"><label for="code">Room code from the big screen</label>
       <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
@@ -56,21 +64,21 @@ input{font:600 22px Onest,system-ui,sans-serif;color:var(--ink);background:var(-
   </form>
 </section>
 
-<section class="view" id="msg"><h1 id="mh"></h1><p id="mp"></p></section>
+<section class="view" id="msg"><h1 id="mh"></h1><p id="mp"></p><div id="cheer"><p id="ct">Send a greeting to the big screen</p><div id="cb"></div></div></section>
 
 <button class="view" id="pad" type="button"><span class="top" id="pt"></span><span class="mid" id="pi"></span><span class="bot" id="pb" role="status"></span></button>
 
-<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=4"></script>
+<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=5"></script>
 <script>
 (function(){
 'use strict';
 const $=i=>document.getElementById(i),G=window.Game,L=window.Lib;
 let net,room='',me=null,name='',state=null,joined=false,seen=false,unsub=[];
-let lastStep='',synced=[],syncRound=0,lastTap=0,done=new Set(),missed=new Set(),padText='',flashT=0,readyRound=-1,wake=null;
+let got=0,greetAt=0,lastStep='',synced=[],syncRound=0,lastTap=0,done=new Set(),missed=new Set(),padText='',flashT=0,readyRound=-1,wake=null;
 
 function view(v){['join','msg','pad'].forEach(x=>$(x).classList.toggle('on',x===v));
   document.querySelector('meta[name=theme-color]').content=v==='pad'?$('pad').style.background||'#DDE9F1':'#DDE9F1';}
-function say(h,p){$('mh').textContent=h;$('mp').textContent=p||'';view('msg');}
+function say(h,p,greet){$('mh').textContent=h;$('mp').textContent=p||'';$('cheer').classList.toggle('on',!!greet);view('msg');}
 
 try{net=G.connect();}catch(e){say('Not set up yet','The game cannot find its database. The host needs to check config.js.');return;}
 net.watch.push(on=>{$('net').classList.toggle('on',!on);if(on&&joined)back();});
@@ -138,13 +146,15 @@ function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
 
 function onState(v){
   const old=state;state=v;const c=v.cur,mine=myColor();
-  if(!old||!old.cur||!c||old.cur.round!==c.round){done=new Set();missed=new Set();}
+  if(!old||!old.cur||!c||old.cur.round!==c.round){done=new Set();missed=new Set();got=0;}
   const step=v.phase+((c||v.sync||{}).round||'');if(step!==lastStep){lastStep=step;if(v.phase==='sync'||v.phase==='ready')net.tune(room,me,4);} // set the clock before it matters
   if(c&&c.from)c.chart&&c.chart.forEach(([t],i)=>{if(t<c.from)done.add(i);});
   if(v.phase==='sync'){
     if(syncRound!==v.sync.round){syncRound=v.sync.round;synced=[];}
     return pad(syncTop(),synced.length?G.ms(synced[synced.length-1]):'Tap when the square fills the box');
   }
+  if(v.phase==='awards'){const p=(v.prizes||[]).filter(x=>x.m.includes(me));if(p.length&&(!old||old.phase!=='awards'))buzz([80,60,80,60,160]);
+    return p.length?say(p[p.length-1].name,`${p.map(x=>`${x.name}: ${x.text}`).join('. ')}. Congratulations!`):say('Awards','Look at the big screen.');}
   if(v.phase==='lobby')return say(`You're in, ${name}`,'Watch the big screen. The host is waiting for everyone to join.');
   if(v.phase==='board'){
     const t=v.teams.findIndex(x=>x.m.includes(me));
@@ -152,14 +162,15 @@ function onState(v){
   }
   if(mine<0){
     if(v.phase==='result')return say('Round over','The result is on the big screen.');
-    return say(`Team ${c.team+1} is playing`,'Cheer for them. Keep this page open for your turn.');
+    const t=v.teams.findIndex(x=>x.m.includes(me)),next=v.teams.findIndex((x,i)=>x.score==null&&i!==c.team);
+    return say(`Team ${c.team+1} is playing`,t>=0&&t===next?'Your team is next. Keep this page open and cheer for them meanwhile.':'Cheer for them, and keep this page open for your turn.',v.phase!=='pause');
   }
   const C=G.COLORS[mine];
-  if(v.phase==='ready')pad(name,readyRound===c.round?READY:`You are ${C.name.toLowerCase()}. Tap!`);
+  if(v.phase==='ready')pad(name,readyRound===c.round?READY:`You are the ${C.name.toLowerCase()} ${C.what}. Tap!`);
   if(v.phase==='play')pad(name,'');
   if(v.phase==='pause')pad(name,'Paused',true);
   if(v.phase==='result'){const n=(v.miss||{})[me];
-    say(n===0?'No mistakes':n==null?(v.win?'In tune':'Out of tune'):G.count(n,'mistake','mistakes'),`${c.team==='all'?'Together you were':'Your team was'} ${v.score}% in tune${v.win?' and finished the song':''}.`);}
+    say(n===0?'No mistakes':n==null?(v.win?'In tune':'Out of tune'):G.count(n,'mistake','mistakes'),(got?`${c.team==='all'?'You helped to hang':'You hung'} ${G.count(got,'decoration','decorations')} on the tree. `:'')+`${c.team==='all'?'Together you were':'Your team was'} ${v.score}% in tune${v.win?' and finished the song':''}.`);}
 }
 const READY='Ready. Tap again to play your note';
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
@@ -181,10 +192,12 @@ function tap(x,y){
   if(state.phase==='ready'){buzz(20);readyRound=state.cur.round;send('r',0,0);padText=READY;$('pb').textContent=READY;return;}
   if(state.phase!=='play')return;
   const t=songT(),r=G.judge(state.cur.chart,myColor(),t,done,state.cur.win,state.cur.early);
-  if(r.k==='x'){if(performance.now()>flashT)flash('Wait for your square');return;}
+  if(r.k==='x'){if(performance.now()>flashT)flash(`Wait for your ${G.COLORS[myColor()].what}`);return;}
   done.add(r.n);send(r.k,r.n,r.d);
-  if(r.k==='h'){flash(Math.abs(r.d)<.12?'Perfect':'In tune');buzz(20);}else{flash('Too early');buzz([60,40,60]);}
+  if(r.k==='h'){got++;flash(Math.abs(r.d)<.12?'Perfect':'In tune');buzz(20);}else{flash('Too early');buzz([60,40,60]);}
 }
+[6,0,1,2].forEach(i=>{const b=document.createElement('button'),C=G.COLORS[i];b.type='button';b.style.background=C.hex;b.innerHTML=G.svg(i);b.setAttribute('aria-label','Send a '+C.what);
+  b.addEventListener('click',()=>{if(!state||!state.cur||Date.now()<greetAt)return;greetAt=Date.now()+900;send('w',i,0);buzz(15);$('cheer').classList.add('rest');setTimeout(()=>$('cheer').classList.remove('rest'),900);});$('cb').append(b);});
 /* Phones: raw touches, the most dependable signal on iOS. Mouse and pen: pointer events. */
 $('pad').addEventListener('touchstart',e=>{e.preventDefault();lastTap=Date.now();for(const t of e.changedTouches)tap(t.clientX,t.clientY);},{passive:false});
 $('pad').addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&'ontouchstart'in window)return;e.preventDefault();if(Date.now()-lastTap<500)return;tap(e.clientX,e.clientY);});

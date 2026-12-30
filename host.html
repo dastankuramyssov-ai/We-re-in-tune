@@ -12,7 +12,8 @@
 html{font-size:min(1.25vw,2.2vh)}
 html,body{height:100%}
 body{background:var(--ice);color:var(--ink);font:500 1.35rem/1.4 Onest,system-ui,sans-serif;overflow:hidden}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+canvas#bg,canvas#c{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+#tr{position:fixed;display:none;transform-origin:50% 97%;z-index:0}
 .view{position:fixed;inset:0;display:none;z-index:1;padding:3.2rem 4rem}
 .view.on{display:block}
 h1,h2,.big{font-family:Unbounded,Onest,sans-serif;font-weight:800;letter-spacing:-.025em;line-height:1.05}
@@ -77,6 +78,7 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 #play .title{position:absolute;left:4rem;top:1.5rem;width:24rem;font-size:1.5rem;line-height:1.3;font-weight:700}
 #play .ctl{position:absolute;right:2.4rem;bottom:1.4rem;display:flex;gap:1rem;align-items:center}
 #cue{position:absolute;left:30%;right:4rem;top:42%;text-align:center;font:800 9rem/1 Unbounded,sans-serif;pointer-events:none}
+#cue.over{left:27rem;right:auto;transform:translateX(-50%);font-size:5.6rem}
 #sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--snow);border:.25rem solid var(--ink);border-radius:.6rem;padding:2.4rem 2.8rem;width:44rem;display:none}
 #sheet.on{display:block}
 #sheet h2{font-size:2.6rem;margin-bottom:.8rem}
@@ -85,7 +87,8 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 #result h1{font-size:5.6rem;height:9.6rem}
 #result .num{font-size:2.3rem;font-weight:700;line-height:1.2}
 #result p{font-size:1.5rem;margin-top:.3rem}
-#rl{display:grid;grid-template-columns:repeat(4,1fr);gap:1.1rem 2rem;margin-top:1.8rem}
+#result p{max-width:57rem}
+#rl{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem 1.6rem;margin-top:1.8rem;width:calc(100% - 23.5rem)}
 .who{display:flex;align-items:center;gap:.9rem;min-width:0}
 .who .chip{flex:none;width:4.6rem;height:4.6rem;border:.18rem solid var(--ink);border-radius:.5rem;display:grid;place-items:center}
 .who .chip svg{width:62%;height:62%}
@@ -93,8 +96,24 @@ button.quiet{background:none;border-color:transparent;text-decoration:underline;
 .who b{display:block;font-size:1.6rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who span{font-size:1.35rem;font-weight:600}
 .who.clean span{color:#0A6B3E}
-#rl.many{grid-template-columns:repeat(5,1fr);gap:.55rem 1.6rem;margin-top:1.2rem}
-#rl.many .chip{width:2.6rem;height:2.6rem;border-radius:.3rem}#rl.many b{font-size:1.25rem}#rl.many span{font-size:1.1rem}
+#rl.many{grid-template-columns:repeat(4,1fr);gap:.4rem 1.2rem;margin-top:1rem}#rl.five{grid-template-columns:repeat(5,1fr)}
+#rl.many .chip{width:2.6rem;height:2.6rem;border-radius:.3rem}#rl.many b{font-size:1.25rem;line-height:1.15}#rl.many span{font-size:1.1rem;line-height:1.15;display:block}
+/* awards hang from the line like decorations */
+#awards h1{font-size:5.6rem}
+#awards .bar{position:absolute;right:4rem;top:4rem}
+#aw{position:absolute;left:3rem;right:3rem;top:11.2rem;display:grid;gap:1.4rem}
+.prize{position:relative;padding-top:4.5rem;text-align:center;transform-origin:50% 0;opacity:0;animation:drop .7s calc(.3s + var(--i)*.55s) cubic-bezier(.3,1.5,.5,1) forwards}
+.prize:nth-child(even){padding-top:7rem}
+.prize::before{content:'';position:absolute;left:50%;top:0;width:.18rem;height:5rem;margin-left:-.09rem;background:var(--ink)}
+.prize:nth-child(even)::before{height:7.5rem}
+.prize i{position:relative;display:grid;place-items:center;width:9rem;height:9rem;margin:0 auto 1.2rem;border-radius:50%;border:.3rem solid var(--ink)}
+.prize i::after{content:'';position:absolute;left:18%;top:16%;width:1.3rem;height:1.3rem;border-radius:50%;background:rgba(255,255,255,.85)}
+.prize svg{width:54%;height:54%}
+.prize span{font-size:1.6rem;font-weight:600}
+.prize b{display:block;font:800 2.3rem/1.15 Unbounded,Onest,sans-serif;letter-spacing:-.02em;margin:.3rem 0 .5rem;overflow-wrap:anywhere}
+.prize p{font-size:1.35rem;line-height:1.3}
+@keyframes drop{from{opacity:0;transform:translateY(-4rem) rotate(9deg)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.prize{animation-duration:.01s}}
 /* song and speed, chosen while the team checks in */
 #pick{position:absolute;left:4rem;bottom:1.4rem;display:flex;gap:1.2rem;align-items:center}
 #pick select{font:600 1.35rem Onest,sans-serif;padding:.75rem .8rem;border:.18rem solid var(--ink);border-radius:.4rem;background:var(--snow);color:var(--ink);max-width:22rem}
@@ -124,7 +143,7 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="bg"></canvas><canvas id="tr"></canvas><canvas id="c"></canvas>
 <div id="warn" role="alert"></div>
 
 <section class="view" id="lobby">
@@ -137,7 +156,7 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
 <section class="view" id="board">
   <h1 id="bh"></h1><div id="teams"></div>
   <div class="side"><div class="qr" id="qr2"></div><span class="code" id="code2"></span></div>
-  <div class="bar"><button id="all">Everyone together</button><button class="quiet" id="shuffle">Shuffle teams</button><button class="quiet" id="tolobby">Back to joining</button><button data-sync>Test sync</button><button class="quiet" data-set>Settings</button></div>
+  <div class="bar"><button id="all">Everyone together</button><button id="toawards">Awards</button><button class="quiet" id="shuffle">Shuffle teams</button><button class="quiet" id="tolobby">Back to joining</button><button data-sync>Test sync</button><button class="quiet" data-set>Settings</button></div>
 </section>
 
 <section class="view" id="sync">
@@ -148,7 +167,7 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
 <section class="view" id="play">
   <div class="title" id="ptitle"></div>
   <div id="cue"></div>
-  <div id="pick"><select class="songs" id="s_song" aria-label="Song"></select><div class="seg" id="s_speed" role="radiogroup" aria-label="Song speed"></div></div>
+  <div id="pick"><select class="songs" id="s_song" aria-label="Song"></select><div class="seg speeds" id="s_speed" role="radiogroup" aria-label="Song speed"></div></div>
   <div class="ctl"><button class="quiet" id="back">Back to teams</button><button class="quiet" id="pause">Pause</button><button class="main" id="start">Start the song</button></div>
   <div id="sheet" role="alertdialog" aria-labelledby="sh"><h2 id="sh"></h2><p id="sp"></p><div class="bar"><button class="main" id="resume">Continue</button><button id="endround">End this round</button></div></div>
 </section>
@@ -163,9 +182,15 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
   <div class="bar"><button class="main" id="rteams">Back to teams</button><button id="again">Play again</button></div>
 </section>
 
+<section class="view" id="awards">
+  <h1>Awards</h1><div id="aw"></div>
+  <div class="bar"><button class="main" id="awback">Back to teams</button></div>
+</section>
+
 <dialog id="dlg"><h2>Settings</h2>
   <div class="row"><label for="d_song">Song</label><select class="songs" id="d_song"></select><button id="hear">Listen</button></div>
-  <div class="row"><span>Song speed</span><div class="seg" role="radiogroup" aria-label="Song speed"></div></div>
+  <div class="row"><span>Song speed</span><div class="seg speeds" role="radiogroup" aria-label="Song speed"></div></div>
+  <div class="row"><span>View</span><div class="seg" id="s_view" role="radiogroup" aria-label="View"><button role="radio" data-v="one">One line for everyone</button><button role="radio" data-v="lanes">A line for each player</button></div></div>
   <div class="row"><label for="s_lives">Lives</label><input type="range" id="s_lives" min="1" max="9" step="1"><output></output></div>
   <div class="row"><label for="s_win">Tap window</label><input type="range" id="s_win" min="0.2" max="0.6" step="0.05"><output></output></div>
   <div class="row"><label for="s_vol">Volume</label><input type="range" id="s_vol" min="0" max="1" step="0.05"><output></output></div>
@@ -174,6 +199,6 @@ dialog h2{font-size:2.1rem;margin-bottom:.8rem}
   <div class="bar" style="margin-top:1.4rem"><button id="bots">Add 4 test players</button><button id="nobots">Remove test players</button><button class="quiet" id="newroom">New room</button><button class="main" id="done" style="margin-left:auto">Done</button></div>
 </dialog>
 
-<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=4"></script><script src="host.js?v=4"></script>
+<script src="vendor.js"></script><script src="config.js"></script><script src="shared.js?v=5"></script><script src="host.js?v=5"></script>
 </body>
 </html>
